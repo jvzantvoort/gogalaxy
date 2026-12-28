@@ -44,6 +44,7 @@ also get a token with `curl -X POST -u alice:pw http://localhost:8000/api/galaxy
 | `collection import/list/delete/deprecate` | manage collections without going through the API |
 | `role import/list/delete` | manage roles; `role import` accepts an archive or a role directory |
 | `mirror collection/role/list/sync/remove` | mirror content from another Galaxy server |
+| `maintenance backup/list/schedule/restore` | create, schedule and restore backups |
 | `config show` | print the effective configuration |
 | `version` | print version, storage drivers and auth backends |
 
@@ -85,6 +86,49 @@ the configuration.
   (`HTTPS_PROXY`, `NO_PROXY`) are honoured. Roles on galaxy.ansible.com are
   downloaded from github.com.
 * Checksums of collections are verified. The roles API does not provide any.
+
+## Backups
+
+```sh
+gogalaxy maintenance backup                          # the server can keep running
+gogalaxy maintenance backup --output /mnt/nas/galaxy.tar.gz
+gogalaxy maintenance schedule --interval 1d --keep 7
+gogalaxy maintenance schedule                        # show the schedule and last result
+gogalaxy maintenance schedule --disable
+gogalaxy maintenance list
+```
+
+Scheduled backups are made by `gogalaxy serve`, the first one right away. Only
+the newest `--keep` scheduled backups are kept; backups made by hand are never
+removed. A failed backup is retried after an hour.
+
+A backup holds everything in the storage directory (users, tokens, namespaces,
+collections, roles, mirrors), but **not the configuration file**. It contains
+password and token hashes, so keep it private.
+
+Backups go to the `backups` directory in `storage.path` unless `backup.path` is
+set. That does not protect against losing the disk: set `backup.path` to
+another disk or copy the files elsewhere. The systemd unit can only write to
+`/var/lib/gogalaxy`; for another directory, owned by `gogalaxy`, run
+`sudo systemctl edit gogalaxy` and add:
+
+```ini
+[Service]
+ReadWritePaths=/srv/gogalaxy-backups
+```
+
+To restore, stop the server first. The backup is verified before anything is
+replaced, and the current data is saved as a `pre-restore` backup, which you
+can restore to undo it. This needs free space for both.
+
+```sh
+cd /
+sudo systemctl stop gogalaxy
+sudo -u gogalaxy /usr/local/bin/gogalaxy maintenance restore gogalaxy-20260101T020000Z-scheduled.tar.gz
+sudo systemctl start gogalaxy
+```
+
+All data, including users and tokens, goes back to the time of the backup.
 
 ## Running as a service
 
@@ -241,6 +285,7 @@ data/roles/.index/<id>                 (role ID -> namespace/name, rebuilt on de
 data/tasks/<id>.json
 data/mirrors/{collection,role}/<namespace>.<name>.json
 data/artifacts/{collections,roles}/<file>.tar.gz
+data/backups/                          (backups and their schedule, unless backup.path is set)
 ```
 
 Writes are atomic (temporary file + rename), so reads take no lock; writes
@@ -251,6 +296,6 @@ memory and written every 10 seconds and on shutdown.
 default) for browsing, search and version lookups. Every collection write,
 from the server or a CLI command, changes `repositories/.generation`, and the
 index rebuilds the affected repository on the next request, so changes are
-visible immediately. If you modify the data directory by other means (restore
-a backup, rsync), restart the server. Running two servers on
+visible immediately. If you modify the data directory by other means (such as
+rsync), restart the server. Running two servers on
 the same directory at once is not supported.

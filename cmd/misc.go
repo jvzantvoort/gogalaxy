@@ -61,7 +61,8 @@ func toYAML(c *config.Config) map[string]any {
 		"mirror": map[string]any{
 			"source": c.Mirror.Source, "interval": c.Mirror.Interval, "versions": c.Mirror.Versions,
 		},
-		"log": map[string]any{"level": c.Log.Level, "format": c.Log.Format},
+		"backup": map[string]any{"path": c.Backup.Path},
+		"log":    map[string]any{"level": c.Log.Level, "format": c.Log.Format},
 	}
 }
 

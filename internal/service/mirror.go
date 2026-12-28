@@ -346,23 +346,5 @@ func (r *MirrorResult) versions() []string {
 // StartMirroring looks for mirrors that are due now and every poll. The
 // returned stop function aborts a running check and waits for it.
 func (s *Service) StartMirroring(poll time.Duration) (stop func()) {
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		t := time.NewTicker(poll)
-		defer t.Stop()
-		for {
-			s.SyncDueMirrors(ctx)
-			select {
-			case <-t.C:
-			case <-ctx.Done():
-				return
-			}
-		}
-	}()
-	return func() {
-		cancel()
-		<-done
-	}
+	return periodically(poll, s.SyncDueMirrors)
 }

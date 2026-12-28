@@ -71,6 +71,7 @@ var serveCmd = &cobra.Command{
 
 		// Also picks up mirrors added by CLI commands while running.
 		defer a.svc.StartMirroring(time.Minute)()
+		defer a.svc.StartBackups(time.Minute)()
 
 		errc := make(chan error, 1)
 		go func() {

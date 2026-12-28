@@ -56,6 +56,11 @@ mirror:
   # Number of latest versions to import. Older ones are kept once imported.
   versions: 3
 
+# Backups made by "gogalaxy maintenance". The default is the directory
+# "backups" in storage.path; another disk is safer.
+backup:
+  path: ""
+
 log:
   level: info   # debug, info, warn, error
   format: text  # text or json

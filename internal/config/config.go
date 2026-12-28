@@ -29,6 +29,7 @@ type Config struct {
 	Content ContentConfig `mapstructure:"content"`
 	Auth    AuthConfig    `mapstructure:"auth"`
 	Mirror  MirrorConfig  `mapstructure:"mirror"`
+	Backup  BackupConfig  `mapstructure:"backup"`
 	Log     LogConfig     `mapstructure:"log"`
 }
 
@@ -104,7 +105,13 @@ type MirrorConfig struct {
 	Versions int `mapstructure:"versions"`
 }
 
-// ParseInterval parses a mirror interval: a Go duration such as 12h, or a
+// BackupConfig controls backups.
+type BackupConfig struct {
+	// Path is the backup directory; empty selects "backups" in storage.path.
+	Path string `mapstructure:"path"`
+}
+
+// ParseInterval parses the interval of a mirror or backup: a Go duration such as 12h, or a
 // number of days (1d) or weeks (2w). The minimum is one minute.
 func ParseInterval(s string) (time.Duration, error) {
 	var d time.Duration
@@ -163,6 +170,8 @@ func SetDefaults(v *viper.Viper) {
 	v.SetDefault("mirror.source", "https://galaxy.ansible.com")
 	v.SetDefault("mirror.interval", "1w")
 	v.SetDefault("mirror.versions", 3)
+
+	v.SetDefault("backup.path", "")
 
 	v.SetDefault("log.level", "info")
 	v.SetDefault("log.format", "text")

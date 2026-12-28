@@ -26,6 +26,8 @@ var (
 	ErrNotFound = errors.New("not found")
 	// ErrExists is returned when creating an object that already exists.
 	ErrExists = errors.New("already exists")
+	// ErrInUse is returned by Backuper.Restore when another process uses the data.
+	ErrInUse = errors.New("the data is in use by another process")
 )
 
 // Store gives access to all persisted data.
@@ -138,6 +140,31 @@ type ArtifactStore interface {
 // difference from a previously returned value means "changed".
 type ChangeTracker interface {
 	CollectionsGeneration(ctx context.Context) (string, error)
+}
+
+// Backuper is optionally implemented by a Store that can be backed up.
+type Backuper interface {
+	// Backup writes all data to w. The store can be in use.
+	Backup(ctx context.Context, w io.Writer) error
+	// Restore replaces all data with a backup. It fails with ErrInUse when
+	// another process uses the store. before, if set, is called after the
+	// backup was verified and before anything is changed.
+	Restore(ctx context.Context, r io.Reader, before func() error) error
+}
+
+// AsBackuper returns the Backuper of s, looking through wrappers that have
+// an Unwrap method.
+func AsBackuper(s Store) (Backuper, bool) {
+	for {
+		if b, ok := s.(Backuper); ok {
+			return b, true
+		}
+		w, ok := s.(interface{ Unwrap() Store })
+		if !ok {
+			return nil, false
+		}
+		s = w.Unwrap()
+	}
 }
 
 // SearchHit is a collection version matched by CollectionSearcher.Search.
