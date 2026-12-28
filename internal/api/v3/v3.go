@@ -151,9 +151,10 @@ func (a *API) deleteToken(w http.ResponseWriter, r *http.Request) {
 
 // --- namespaces -------------------------------------------------------------
 
-func (a *API) namespaceJSON(ns *model.Namespace) map[string]any {
-	users := make([]map[string]string, 0, len(ns.Owners))
-	for _, o := range ns.Owners {
+func (a *API) namespaceJSON(r *http.Request, ns *model.Namespace) map[string]any {
+	visible := a.svc.VisibleOwners(auth.UserFrom(r.Context()), ns)
+	users := make([]map[string]string, 0, len(visible))
+	for _, o := range visible {
 		users = append(users, map[string]string{"name": o})
 	}
 	return map[string]any{
@@ -194,7 +195,7 @@ func (a *API) listNamespaces(w http.ResponseWriter, r *http.Request) {
 	lo, hi := p.Slice()
 	out := make([]map[string]any, 0, hi-lo)
 	for _, ns := range all[lo:hi] {
-		out = append(out, a.namespaceJSON(ns))
+		out = append(out, a.namespaceJSON(r, ns))
 	}
 	httpx.V3List(w, r, p, out)
 }
@@ -209,7 +210,7 @@ func (a *API) getNamespace(w http.ResponseWriter, r *http.Request) {
 		httpx.V3Fail(w, r, err)
 		return
 	}
-	httpx.JSON(w, http.StatusOK, a.namespaceJSON(ns))
+	httpx.JSON(w, http.StatusOK, a.namespaceJSON(r, ns))
 }
 
 // --- imports ----------------------------------------------------------------

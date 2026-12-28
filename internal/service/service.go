@@ -107,3 +107,20 @@ func (s *Service) requirePublish(u *model.User, ns *model.Namespace) error {
 
 // CanRead reports whether u may read content.
 func (s *Service) CanRead(ctx context.Context, u *model.User) error { return s.requireRead(u) }
+
+// CanListUsers checks access to the usernames. They are never public, not
+// even with auth.anonymous_read: they help to guess passwords.
+func (s *Service) CanListUsers(u *model.User) error {
+	if u == nil {
+		return newErr(KindUnauthorized, "Authentication credentials were not provided.")
+	}
+	return s.requireRead(u)
+}
+
+// VisibleOwners returns the owners of ns that u may see, see CanListUsers.
+func (s *Service) VisibleOwners(u *model.User, ns *model.Namespace) []string {
+	if s.CanListUsers(u) != nil {
+		return nil
+	}
+	return ns.Owners
+}

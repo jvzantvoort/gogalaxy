@@ -16,6 +16,10 @@ server:
   # Signs role download links when auth.anonymous_read is false. Set it to
   # keep links valid across restarts; a random key is used when empty.
   secret_key: ""
+  # Addresses or networks of reverse proxies, e.g. [127.0.0.1, 10.89.0.0/24].
+  # Clients are then identified by X-Forwarded-For, in the log and when
+  # limiting failed logins.
+  trusted_proxies: []
 
 api:
   # galaxy_ng serves its API below /api/galaxy/.

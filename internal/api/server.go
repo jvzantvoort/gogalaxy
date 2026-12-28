@@ -3,8 +3,11 @@ package api
 
 import (
 	"errors"
+	"fmt"
 	"log/slog"
+	"math"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -41,7 +44,7 @@ func NewHandler(o Options) http.Handler {
 	h := &rootHandler{svc: o.Service}
 
 	r := chi.NewRouter()
-	r.Use(middleware.Recoverer, accessLog(o.Log), authenticate(o.Auth))
+	r.Use(middleware.Recoverer, clientIP(cfg.Server.ProxyPrefixes()), accessLog(o.Log), authenticate(o.Auth))
 	r.NotFound(appendSlash(r))
 	r.MethodNotAllowed(func(w http.ResponseWriter, r *http.Request) {
 		httpx.V3Error(w, http.StatusMethodNotAllowed, "method_not_allowed",
@@ -133,6 +136,14 @@ func authenticate(chain auth.Chain) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			u, err := chain.Authenticate(r)
+			var throttled *auth.ThrottledError
+			if errors.As(err, &throttled) {
+				seconds := int(math.Ceil(throttled.RetryAfter.Seconds()))
+				w.Header().Set("Retry-After", strconv.Itoa(seconds))
+				httpx.V3Error(w, http.StatusTooManyRequests, "throttled", "Too many failed logins.",
+					fmt.Sprintf("Try again in %d seconds.", seconds))
+				return
+			}
 			if err != nil {
 				if !errors.Is(err, auth.ErrInvalidCredentials) {
 					slog.Error("authentication backend failed", "error", err)

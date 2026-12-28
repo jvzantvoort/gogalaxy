@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"context"
 	"crypto/sha256"
 	"errors"
 	"net/http"
@@ -50,8 +51,11 @@ func (t *TokenAuth) Authenticate(r *http.Request) (*model.User, error) {
 // successful verifications are cached briefly. The cache key is derived from
 // the stored hash as well, so password changes take effect immediately; the
 // user record itself (e.g. is_active) is still read on every request.
+//
+// Repeated failures are throttled, also for passwords in the cache.
 type BasicAuth struct {
-	store storage.Store
+	store    storage.Store
+	throttle *throttle
 
 	mu    sync.Mutex
 	valid map[[32]byte]time.Time
@@ -64,7 +68,8 @@ const (
 
 // NewBasicAuth creates the basic authentication backend.
 func NewBasicAuth(store storage.Store) *BasicAuth {
-	return &BasicAuth{store: store, valid: map[[32]byte]time.Time{}}
+	noUserHash() // not during the first login, which would take longer
+	return &BasicAuth{store: store, throttle: newThrottle(), valid: map[[32]byte]time.Time{}}
 }
 
 func (*BasicAuth) Name() string   { return "basic" }
@@ -75,11 +80,35 @@ func (b *BasicAuth) Authenticate(r *http.Request) (*model.User, error) {
 	if !ok {
 		return nil, nil
 	}
-	u, err := activeUser(r.Context(), b.store, username)
-	if err != nil {
+	addr := clientAddr(r)
+	defer b.throttle.lock(addr)()
+	if err := b.throttle.check(addr, username); err != nil {
 		return nil, err
 	}
-	if u.PasswordHash == "" {
+	u, err := b.verify(r.Context(), username, password)
+	switch {
+	case err == nil:
+		b.throttle.succeeded(addr, username)
+	case errors.Is(err, ErrInvalidCredentials):
+		b.throttle.failed(addr, username)
+	}
+	return u, err
+}
+
+// noUserHash is compared with when there is no password to check, so that the
+// response time does not tell which users exist.
+var noUserHash = sync.OnceValue(func() string {
+	h, _ := HashPassword("no such user")
+	return h
+})
+
+func (b *BasicAuth) verify(ctx context.Context, username, password string) (*model.User, error) {
+	u, err := activeUser(ctx, b.store, username)
+	if err != nil && !errors.Is(err, ErrInvalidCredentials) {
+		return nil, err
+	}
+	if err != nil || u.PasswordHash == "" {
+		CheckPassword(noUserHash(), password)
 		return nil, ErrInvalidCredentials
 	}
 	key := sha256.Sum256([]byte(u.PasswordHash + "\x00" + password))

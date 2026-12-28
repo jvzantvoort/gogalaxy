@@ -9,6 +9,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -48,6 +49,31 @@ type ServerConfig struct {
 	// SecretKey signs short-lived role download URLs. A random key is
 	// generated at start-up when empty.
 	SecretKey string `mapstructure:"secret_key"`
+	// TrustedProxies lists the addresses and networks of reverse proxies,
+	// whose X-Forwarded-For header is used to identify clients.
+	TrustedProxies []string `mapstructure:"trusted_proxies"`
+}
+
+// ProxyPrefixes returns the parsed TrustedProxies.
+func (c *ServerConfig) ProxyPrefixes() []netip.Prefix {
+	p, _ := parsePrefixes(c.TrustedProxies) // checked by Validate
+	return p
+}
+
+func parsePrefixes(in []string) ([]netip.Prefix, error) {
+	out := make([]netip.Prefix, 0, len(in))
+	for _, s := range in {
+		p, err := netip.ParsePrefix(s)
+		if err != nil {
+			ip, err := netip.ParseAddr(s)
+			if err != nil {
+				return nil, fmt.Errorf("invalid address or network %q", s)
+			}
+			p = netip.PrefixFrom(ip, ip.BitLen())
+		}
+		out = append(out, p)
+	}
+	return out, nil
 }
 
 // APIConfig controls the shape of the galaxy API.
@@ -149,6 +175,7 @@ func SetDefaults(v *viper.Viper) {
 	v.SetDefault("server.write_timeout", "5m")
 	v.SetDefault("server.shutdown_timeout", "15s")
 	v.SetDefault("server.secret_key", "")
+	v.SetDefault("server.trusted_proxies", []string{})
 
 	v.SetDefault("api.prefix", "/api/galaxy")
 	v.SetDefault("api.reported_version", "")
@@ -221,6 +248,7 @@ func Load(v *viper.Viper) (*Config, error) {
 func (c *Config) normalize() {
 	c.API.Prefix = "/" + strings.Trim(c.API.Prefix, "/")
 	c.Server.PublicURL = strings.TrimRight(c.Server.PublicURL, "/")
+	c.Server.TrustedProxies = splitList(c.Server.TrustedProxies)
 	c.Auth.Backends = splitList(c.Auth.Backends)
 	c.Content.Repositories = splitList(c.Content.Repositories)
 }
@@ -254,6 +282,9 @@ func (c *Config) Validate() error {
 	}
 	if (c.Server.TLSCert == "") != (c.Server.TLSKey == "") {
 		return fmt.Errorf("server.tls_cert and server.tls_key must be set together")
+	}
+	if _, err := parsePrefixes(c.Server.TrustedProxies); err != nil {
+		return fmt.Errorf("server.trusted_proxies: %w", err)
 	}
 	if _, err := ParseInterval(c.Mirror.Interval); err != nil {
 		return fmt.Errorf("mirror.interval: %w", err)
