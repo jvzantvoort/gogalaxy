@@ -72,7 +72,7 @@ type PublishRequest struct {
 // request level problems are returned as errors.
 func (s *Service) PublishCollection(ctx context.Context, u *model.User, req PublishRequest) (*model.Task, error) {
 	if u == nil {
-		return nil, newErr(KindUnauthorized, "Authentication credentials were not provided.")
+		return nil, newErr(KindUnauthorized, MsgNoCredentials)
 	}
 	if err := s.checkRepo(req.Repository); err != nil {
 		return nil, err
@@ -104,7 +104,7 @@ func (s *Service) PublishCollection(ctx context.Context, u *model.User, req Publ
 		return nil, err
 	}
 	if _, err := s.Store.Collections().GetVersion(ctx, req.Repository, fn.Namespace, fn.Name, fn.Version); err == nil {
-		return nil, newErr(KindConflict, "Artifact \"%s\" already exists in repository %q.", req.Filename, req.Repository)
+		return nil, newErr(KindConflict, "Artifact \"%s\" already exists in repository %q. A published version cannot be replaced; increase the version in galaxy.yml.", req.Filename, req.Repository)
 	}
 	if err := s.checkArtifactReuse(ctx, req.Filename, sum); err != nil {
 		return nil, err

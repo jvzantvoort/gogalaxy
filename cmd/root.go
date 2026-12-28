@@ -43,8 +43,9 @@ namespaces and content directly in the storage directory.`,
 
 // Execute runs the CLI.
 func Execute() {
+	explainUsage(rootCmd)
 	if err := rootCmd.Execute(); err != nil {
-		fmt.Fprintln(os.Stderr, "Error:", err)
+		fmt.Fprintln(os.Stderr, "Error:", explain(err))
 		os.Exit(1)
 	}
 }
@@ -75,17 +76,36 @@ type app struct {
 	log   *slog.Logger
 }
 
-// openApp loads the configuration and opens the storage.
+// openApp loads the configuration and opens the storage for a management
+// command. The server uses openServer, which may run as root.
 func openApp() (*app, error) {
 	cfg, err := loadConfig()
 	if err != nil {
 		return nil, err
 	}
+	if err := checkOwner(cfg.Storage.Path); err != nil {
+		return nil, err
+	}
+	return open(cfg)
+}
+
+func openServer() (*app, error) {
+	cfg, err := loadConfig()
+	if err != nil {
+		return nil, err
+	}
+	return open(cfg)
+}
+
+func open(cfg *config.Config) (*app, error) {
 	log, err := newLogger(cfg.Log, os.Stderr)
 	if err != nil {
 		return nil, err
 	}
 	slog.SetDefault(log)
+	for _, key := range cfg.Unknown {
+		log.Warn("ignoring unknown setting, is it misspelled?", "setting", key, "file", v.ConfigFileUsed())
+	}
 	store, err := storage.Open(cfg.Storage)
 	if err != nil {
 		return nil, err

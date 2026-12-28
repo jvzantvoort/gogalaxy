@@ -191,7 +191,7 @@ func sortRoles(roles []*model.Role, order string) {
 func (a *API) roleByID(w http.ResponseWriter, r *http.Request) *model.Role {
 	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil {
-		httpx.JSON(w, http.StatusNotFound, map[string]string{"detail": "Not found."})
+		httpx.V1Error(w, http.StatusNotFound, "Not found.")
 		return nil
 	}
 	role, err := a.svc.GetRoleByID(r.Context(), auth.UserFrom(r.Context()), id)
@@ -223,7 +223,7 @@ func (a *API) deleteRole(w http.ResponseWriter, r *http.Request) {
 func (a *API) removeRole(w http.ResponseWriter, r *http.Request) {
 	ctx, u, q := r.Context(), auth.UserFrom(r.Context()), r.URL.Query()
 	if u == nil {
-		httpx.JSON(w, http.StatusUnauthorized, map[string]string{"detail": "Authentication credentials were not provided."})
+		httpx.V1Error(w, http.StatusUnauthorized, service.MsgNoCredentials)
 		return
 	}
 	ghUser, ghRepo := q.Get("github_user"), q.Get("github_repo")
@@ -335,13 +335,11 @@ func (a *API) listImports(w http.ResponseWriter, r *http.Request) {
 func (a *API) importRole(w http.ResponseWriter, r *http.Request) {
 	u := auth.UserFrom(r.Context())
 	if u == nil {
-		httpx.JSON(w, http.StatusUnauthorized, map[string]string{"detail": "Authentication credentials were not provided."})
+		httpx.V1Error(w, http.StatusUnauthorized, service.MsgNoCredentials)
 		return
 	}
 	if !strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
-		httpx.JSON(w, http.StatusBadRequest, map[string]string{
-			"detail": "Importing roles from GitHub is not supported; upload the role archive as multipart/form-data (file, version, namespace, name).",
-		})
+		httpx.V1Error(w, http.StatusBadRequest, "Importing roles from GitHub is not supported; upload the role archive as multipart/form-data (file, version, namespace, name).")
 		return
 	}
 	if limit := a.svc.Cfg.Content.MaxUploadSize; limit > 0 {
@@ -351,16 +349,16 @@ func (a *API) importRole(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseMultipartForm(32 << 20); err != nil { //nolint:gosec // see above
 		var tooBig *http.MaxBytesError
 		if errors.As(err, &tooBig) {
-			httpx.JSON(w, http.StatusRequestEntityTooLarge, map[string]string{"detail": "Archive exceeds the maximum upload size."})
+			httpx.V1Error(w, http.StatusRequestEntityTooLarge, "Archive exceeds the maximum upload size.")
 			return
 		}
-		httpx.JSON(w, http.StatusBadRequest, map[string]string{"detail": "Invalid multipart upload."})
+		httpx.V1Error(w, http.StatusBadRequest, "Invalid multipart upload.")
 		return
 	}
 	defer func() { _ = r.MultipartForm.RemoveAll() }()
 	file, _, err := httpx.FormFile(r, "file")
 	if err != nil {
-		httpx.JSON(w, http.StatusBadRequest, map[string]string{"detail": "No file was submitted."})
+		httpx.V1Error(w, http.StatusBadRequest, "No file was submitted.")
 		return
 	}
 	defer file.Close()
@@ -464,7 +462,7 @@ func (a *API) getNamespace(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	httpx.JSON(w, http.StatusNotFound, map[string]string{"detail": "Not found."})
+	httpx.V1Error(w, http.StatusNotFound, "Not found.")
 }
 
 func userJSON(u *model.User) map[string]any {
@@ -521,5 +519,5 @@ func (a *API) getUser(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	httpx.JSON(w, http.StatusNotFound, map[string]string{"detail": "Not found."})
+	httpx.V1Error(w, http.StatusNotFound, "Not found.")
 }

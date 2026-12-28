@@ -144,3 +144,5 @@ func TestNoStrayData(t *testing.T) {
 		t.Errorf("setup does not use ./data:\n%s", out)
 	}
 }
+
+func contains(s, sub string) bool { return strings.Contains(s, sub) }

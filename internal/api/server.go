@@ -45,12 +45,13 @@ func NewHandler(o Options) http.Handler {
 
 	r := chi.NewRouter()
 	r.Use(middleware.Recoverer, clientIP(cfg.Server.ProxyPrefixes()), accessLog(o.Log), authenticate(o.Auth))
-	r.NotFound(appendSlash(r))
+	r.NotFound(appendSlash(r, prefix))
 	r.MethodNotAllowed(func(w http.ResponseWriter, r *http.Request) {
 		httpx.V3Error(w, http.StatusMethodNotAllowed, "method_not_allowed",
 			`Method "`+r.Method+`" not allowed.`, "")
 	})
 
+	r.Get("/", h.welcome)
 	r.Get("/healthz", health)
 	r.Get(prefix+"/status/healthz", health)
 
@@ -66,7 +67,7 @@ func NewHandler(o Options) http.Handler {
 	r.Get(prefix+"/content/{repo}/api/", func(w http.ResponseWriter, r *http.Request) {
 		repo := chi.URLParam(r, "repo")
 		if !cfg.HasRepository(repo) {
-			httpx.V3Error(w, http.StatusNotFound, "not_found", "Not found.", "")
+			httpx.V3Error(w, http.StatusNotFound, "not_found", "Not found.", noRepository(repo))
 			return
 		}
 		// Local path built from a configured repository name.
@@ -84,7 +85,7 @@ func NewHandler(o Options) http.Handler {
 	repoCtx := func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if repo := chi.URLParam(r, "repo"); repo != "" && !cfg.HasRepository(repo) {
-				httpx.V3Error(w, http.StatusNotFound, "not_found", "Not found.", "")
+				httpx.V3Error(w, http.StatusNotFound, "not_found", "Not found.", noRepository(repo))
 				return
 			}
 			next.ServeHTTP(w, r)
@@ -112,7 +113,7 @@ func redirect(to string) http.HandlerFunc {
 
 // appendSlash redirects GET requests lacking a trailing slash to the slashed
 // route when it exists, mirroring Django's APPEND_SLASH.
-func appendSlash(mux *chi.Mux) http.HandlerFunc {
+func appendSlash(mux *chi.Mux, prefix string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		// Paths starting with "//" would become protocol relative (off-site) redirects.
 		if (r.Method == http.MethodGet || r.Method == http.MethodHead) && !strings.HasSuffix(r.URL.Path, "/") &&
@@ -126,9 +127,15 @@ func appendSlash(mux *chi.Mux) http.HandlerFunc {
 				return
 			}
 		}
-		httpx.V3Error(w, http.StatusNotFound, "not_found", "Not found.", "")
+		detail := ""
+		if !strings.HasPrefix(r.URL.Path, prefix+"/") {
+			detail = "Not found. The Galaxy API of this server is at " + prefix + "/."
+		}
+		httpx.V3Error(w, http.StatusNotFound, "not_found", "Not found.", detail)
 	}
 }
+
+func noRepository(name string) string { return fmt.Sprintf("Repository %q does not exist.", name) }
 
 // authenticate resolves the request user. Invalid credentials are rejected
 // right away; requests without credentials continue anonymously.
@@ -151,7 +158,8 @@ func authenticate(chain auth.Chain) func(http.Handler) http.Handler {
 				if c := chain.Challenge(); c != "" {
 					w.Header().Set("WWW-Authenticate", c)
 				}
-				httpx.V3Error(w, http.StatusUnauthorized, "authentication_failed", "Invalid credentials.", "")
+				httpx.V3Error(w, http.StatusUnauthorized, "authentication_failed", "Invalid credentials.",
+					"The token or password is not valid. Check the settings of this server in ansible.cfg.")
 				return
 			}
 			if u != nil {
@@ -203,7 +211,7 @@ func (h *rootHandler) apiRoot(w http.ResponseWriter, r *http.Request) {
 	data := h.versions(auth.UserFrom(r.Context()) != nil)
 	if repo := chi.URLParam(r, "repo"); repo != "" {
 		if !h.svc.Cfg.HasRepository(repo) {
-			httpx.JSON(w, http.StatusNotFound, map[string]string{"detail": "Not found."})
+			httpx.V1Error(w, http.StatusNotFound, noRepository(repo))
 			return
 		}
 		data["distro_base_path"] = repo

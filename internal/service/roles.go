@@ -43,7 +43,7 @@ func (s *Service) ImportRole(ctx context.Context, u *model.User, in RoleImport) 
 		return nil, newErr(KindNotFound, "Legacy roles are disabled.")
 	}
 	if u == nil {
-		return nil, newErr(KindUnauthorized, "Authentication credentials were not provided.")
+		return nil, newErr(KindUnauthorized, MsgNoCredentials)
 	}
 	if !roleVersionRe.MatchString(in.Version) {
 		return nil, newErr(KindInvalid, "invalid role version %q", in.Version)

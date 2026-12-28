@@ -3,6 +3,7 @@
 package httpx
 
 import (
+	"cmp"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -60,7 +61,7 @@ func V3Error(w http.ResponseWriter, status int, code, title, detail string) {
 	if detail != "" {
 		e["detail"] = detail
 	}
-	JSON(w, status, map[string]any{"errors": []map[string]string{e}})
+	JSON(w, status, map[string]any{"errors": []map[string]string{e}, "default": cmp.Or(detail, title)})
 }
 
 // V3Fail writes err in the v3 format, logging internal errors.
@@ -83,7 +84,13 @@ func V1Fail(w http.ResponseWriter, r *http.Request, err error) {
 	if d == "" {
 		d = title
 	}
-	JSON(w, status, map[string]string{"detail": d})
+	V1Error(w, status, d)
+}
+
+// V1Error writes msg in the DRF format. ansible-galaxy does not show "detail"
+// but "default", which it expects from every endpoint outside /v3/.
+func V1Error(w http.ResponseWriter, status int, msg string) {
+	JSON(w, status, map[string]string{"detail": msg, "default": msg})
 }
 
 // BaseURL returns scheme://host for absolute links.

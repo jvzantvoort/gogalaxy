@@ -88,7 +88,7 @@ var System = &model.User{Username: "system", IsSuperuser: true, IsActive: true}
 func (s *Service) requireRead(u *model.User) error {
 	if !s.Policy.CanRead(u) {
 		if u == nil {
-			return newErr(KindUnauthorized, "Authentication credentials were not provided.")
+			return newErr(KindUnauthorized, MsgNoCredentials)
 		}
 		return newErr(KindForbidden, "You do not have permission to perform this action.")
 	}
@@ -97,13 +97,16 @@ func (s *Service) requireRead(u *model.User) error {
 
 func (s *Service) requirePublish(u *model.User, ns *model.Namespace) error {
 	if u == nil {
-		return newErr(KindUnauthorized, "Authentication credentials were not provided.")
+		return newErr(KindUnauthorized, MsgNoCredentials)
 	}
 	if !s.Policy.CanPublish(u, ns) {
-		return newErr(KindForbidden, "You do not have permission to publish to namespace %q.", ns.Name)
+		return newErr(KindForbidden, "You do not have permission to publish to namespace %q. An administrator can add you to its owners (gogalaxy namespace add-owner %s %s).", ns.Name, ns.Name, u.Username)
 	}
 	return nil
 }
+
+// MsgNoCredentials is the error for requests that need a login.
+const MsgNoCredentials = "Authentication credentials were not provided. Set the token of this server in ansible.cfg or use --token."
 
 // CanRead reports whether u may read content.
 func (s *Service) CanRead(ctx context.Context, u *model.User) error { return s.requireRead(u) }
@@ -112,7 +115,7 @@ func (s *Service) CanRead(ctx context.Context, u *model.User) error { return s.r
 // even with auth.anonymous_read: they help to guess passwords.
 func (s *Service) CanListUsers(u *model.User) error {
 	if u == nil {
-		return newErr(KindUnauthorized, "Authentication credentials were not provided.")
+		return newErr(KindUnauthorized, MsgNoCredentials)
 	}
 	return s.requireRead(u)
 }

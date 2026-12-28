@@ -100,7 +100,7 @@ func (a *API) taskHref(id string) string {
 func (a *API) listTokens(w http.ResponseWriter, r *http.Request) {
 	u := auth.UserFrom(r.Context())
 	if u == nil {
-		httpx.V3Error(w, http.StatusUnauthorized, "not_authenticated", "Authentication credentials were not provided.", "")
+		httpx.V3Error(w, http.StatusUnauthorized, "not_authenticated", service.MsgNoCredentials, "")
 		return
 	}
 	tokens, err := a.svc.ListTokens(r.Context(), u.Username)
@@ -122,7 +122,7 @@ func (a *API) listTokens(w http.ResponseWriter, r *http.Request) {
 func (a *API) createToken(w http.ResponseWriter, r *http.Request) {
 	u := auth.UserFrom(r.Context())
 	if u == nil {
-		httpx.V3Error(w, http.StatusUnauthorized, "not_authenticated", "Authentication credentials were not provided.", "")
+		httpx.V3Error(w, http.StatusUnauthorized, "not_authenticated", service.MsgNoCredentials, "")
 		return
 	}
 	token, _, err := a.svc.IssueToken(r.Context(), u.Username, r.URL.Query().Get("name"))
@@ -136,7 +136,7 @@ func (a *API) createToken(w http.ResponseWriter, r *http.Request) {
 func (a *API) deleteToken(w http.ResponseWriter, r *http.Request) {
 	u := auth.UserFrom(r.Context())
 	if u == nil {
-		httpx.V3Error(w, http.StatusUnauthorized, "not_authenticated", "Authentication credentials were not provided.", "")
+		httpx.V3Error(w, http.StatusUnauthorized, "not_authenticated", service.MsgNoCredentials, "")
 		return
 	}
 	name := r.URL.Query().Get("name")
@@ -218,7 +218,7 @@ func (a *API) getNamespace(w http.ResponseWriter, r *http.Request) {
 func (a *API) upload(w http.ResponseWriter, r *http.Request) {
 	u := auth.UserFrom(r.Context())
 	if u == nil {
-		httpx.V3Error(w, http.StatusUnauthorized, "not_authenticated", "Authentication credentials were not provided.", "")
+		httpx.V3Error(w, http.StatusUnauthorized, "not_authenticated", service.MsgNoCredentials, "")
 		return
 	}
 	repo := a.svc.Cfg.Content.UploadRepository
@@ -264,7 +264,7 @@ func (a *API) upload(w http.ResponseWriter, r *http.Request) {
 
 func (a *API) getImport(w http.ResponseWriter, r *http.Request) {
 	if auth.UserFrom(r.Context()) == nil {
-		httpx.V3Error(w, http.StatusUnauthorized, "not_authenticated", "Authentication credentials were not provided.", "")
+		httpx.V3Error(w, http.StatusUnauthorized, "not_authenticated", service.MsgNoCredentials, "")
 		return
 	}
 	t, err := a.svc.GetTask(r.Context(), chi.URLParam(r, "id"))

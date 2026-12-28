@@ -27,17 +27,6 @@ configuration file. Backups are stored in backup.path, by default the
 directory "backups" in the storage directory.`,
 }
 
-func openMaintenance() (*app, error) {
-	cfg, err := loadConfig()
-	if err != nil {
-		return nil, err
-	}
-	if err := checkOwner(cfg.Storage.Path); err != nil {
-		return nil, err
-	}
-	return openApp()
-}
-
 func newBackupCmd() *cobra.Command {
 	var output string
 	cmd := &cobra.Command{
@@ -45,7 +34,7 @@ func newBackupCmd() *cobra.Command {
 		Short: "Create a backup; the server can keep running",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			a, err := openMaintenance()
+			a, err := openApp()
 			if err != nil {
 				return err
 			}
@@ -73,7 +62,7 @@ func newBackupListCmd() *cobra.Command {
 		Short: "List the backups in the backup directory",
 		Args:  cobra.NoArgs,
 		RunE: func(_ *cobra.Command, _ []string) error {
-			a, err := openMaintenance()
+			a, err := openApp()
 			if err != nil {
 				return err
 			}
@@ -110,7 +99,7 @@ backups are never removed.`,
 			if f.Changed("keep") && keep < 1 {
 				return errors.New("--keep must be at least 1")
 			}
-			a, err := openMaintenance()
+			a, err := openApp()
 			if err != nil {
 				return err
 			}
@@ -170,7 +159,7 @@ list" or the path of a file. The server must be stopped. The backup is
 verified before anything is changed, and the current data is backed up first.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			a, err := openMaintenance()
+			a, err := openApp()
 			if err != nil {
 				return err
 			}
@@ -219,7 +208,7 @@ a duplicate role ID, "ansible-galaxy role install" can install the wrong role.
 The server repairs this when it starts.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			a, err := openMaintenance()
+			a, err := openApp()
 			if err != nil {
 				return err
 			}

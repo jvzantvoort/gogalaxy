@@ -78,7 +78,7 @@ the command can safely be repeated.`,
 			if err := prepareConfig(cmd, listen, publicURL); err != nil {
 				return err
 			}
-			a, err := openMaintenance()
+			a, err := openApp()
 			if err != nil {
 				return err
 			}
