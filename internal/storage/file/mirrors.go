@@ -43,9 +43,12 @@ func (m mirrors) List(_ context.Context) ([]*model.Mirror, error) {
 	return out, nil
 }
 
-func (m mirrors) Save(_ context.Context, mirror *model.Mirror) error {
-	m.s.mu.Lock()
-	defer m.s.mu.Unlock()
+func (m mirrors) Save(ctx context.Context, mirror *model.Mirror) error {
+	_, unlock, err := m.s.Lock(ctx)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	p, err := m.path(mirror.Kind, mirror.Namespace, mirror.Name)
 	if err != nil {
 		return err
@@ -53,9 +56,12 @@ func (m mirrors) Save(_ context.Context, mirror *model.Mirror) error {
 	return writeJSON(p, mirror)
 }
 
-func (m mirrors) Delete(_ context.Context, kind, namespace, name string) error {
-	m.s.mu.Lock()
-	defer m.s.mu.Unlock()
+func (m mirrors) Delete(ctx context.Context, kind, namespace, name string) error {
+	_, unlock, err := m.s.Lock(ctx)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	p, err := m.path(kind, namespace, name)
 	if err != nil {
 		return storage.ErrNotFound

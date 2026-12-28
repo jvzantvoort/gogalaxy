@@ -16,8 +16,8 @@
 //
 // Writes are atomic (write to a temporary file, then rename), so readers
 // always see either the old or the new version of a file and take no lock;
-// writers are serialised within the process to keep read-modify-write cycles
-// (sequences, counters) consistent. Reads always go to disk, so changes made
+// writers are serialised, also between processes, to keep read-modify-write
+// cycles (sequences, counters) consistent. Reads always go to disk, so changes made
 // by CLI commands are visible to a running server immediately.
 package file
 
@@ -45,7 +45,7 @@ func init() { storage.Register(DriverName, New) }
 // Store is the file based storage.Store.
 type Store struct {
 	root string
-	mu   sync.Mutex // serialises writers only
+	mu   sync.Mutex // serialises writers in this process, see Lock
 	lock *dirLock
 }
 
@@ -202,7 +202,7 @@ func subdirs(dir string) ([]string, error) {
 	return out, nil
 }
 
-// nextID returns the next value of the named sequence. Callers must hold s.mu.
+// nextID returns the next value of the named sequence. Callers must hold the lock.
 func (s *Store) nextID(name string) (int64, error) {
 	path := filepath.Join(s.root, "sequences.json")
 	seq := map[string]int64{}

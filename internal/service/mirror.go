@@ -56,6 +56,11 @@ func (s *Service) SetMirror(ctx context.Context, kind, namespace, name string, i
 		return nil, false, newErr(KindInvalid, "invalid mirror kind %q", kind)
 	}
 
+	ctx, unlock, err := s.Store.Lock(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	defer unlock()
 	m, err = s.Store.Mirrors().Get(ctx, kind, namespace, name)
 	if errors.Is(err, storage.ErrNotFound) {
 		m, created = &model.Mirror{Kind: kind, Namespace: namespace, Name: name, Created: time.Now().UTC()}, true
@@ -166,6 +171,11 @@ func (s *Service) SyncMirror(ctx context.Context, m *model.Mirror) (*MirrorResul
 // setMirrorStatus updates only the status of the stored mirror: its settings
 // may have been changed, or the mirror removed, while a check was running.
 func (s *Service) setMirrorStatus(ctx context.Context, m *model.Mirror, checked time.Time, msg string) error {
+	ctx, unlock, err := s.Store.Lock(ctx)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	cur, err := s.Store.Mirrors().Get(ctx, m.Kind, m.Namespace, m.Name)
 	if errors.Is(err, storage.ErrNotFound) {
 		return nil

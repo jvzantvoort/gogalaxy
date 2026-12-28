@@ -71,6 +71,11 @@ func (s *Service) ImportRole(ctx context.Context, u *model.User, in RoleImport) 
 		return nil, newErr(KindInvalid, "invalid role name %s.%s", in.Namespace, in.Name)
 	}
 
+	ctx, unlock, err := s.Store.Lock(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
 	ns, _, err := s.namespaceForUpload(ctx, u, in.Namespace)
 	if err != nil {
 		return nil, err
@@ -298,6 +303,11 @@ func (s *Service) StartDownloadCounter(interval time.Duration) (stop func()) {
 
 // DeleteRole removes a role, or a single version of it when version is set.
 func (s *Service) DeleteRole(ctx context.Context, u *model.User, namespace, name, version string) error {
+	ctx, unlock, err := s.Store.Lock(ctx)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	role, err := s.GetRole(ctx, u, namespace, name)
 	if err != nil {
 		return err

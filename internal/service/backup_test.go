@@ -185,7 +185,7 @@ func TestScheduledBackups(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.SetBackupSchedule("1d", 2); err != nil {
+	if _, err := s.SetBackupSchedule(ctx, "1d", 2); err != nil {
 		t.Fatal(err)
 	}
 	count := func() (scheduled int) {
@@ -230,13 +230,13 @@ func TestScheduledBackups(t *testing.T) {
 	if b, _ := s.GetBackupSchedule(); b == nil || b.Keep != 2 {
 		t.Errorf("schedule after a restore: %+v", b)
 	}
-	if err := s.DeleteBackupSchedule(); err != nil {
+	if err := s.DeleteBackupSchedule(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if b, _ := s.GetBackupSchedule(); b != nil || count() != 2 {
 		t.Error("disabling must remove the schedule only")
 	}
-	if _, err := s.SetBackupSchedule("5s", 0); err == nil {
+	if _, err := s.SetBackupSchedule(ctx, "5s", 0); err == nil {
 		t.Error("too short interval was accepted")
 	}
 }

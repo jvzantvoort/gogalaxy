@@ -34,9 +34,12 @@ func (u users) List(_ context.Context) ([]*model.User, error) {
 	return out, err
 }
 
-func (u users) Create(_ context.Context, user *model.User) error {
-	u.s.mu.Lock()
-	defer u.s.mu.Unlock()
+func (u users) Create(ctx context.Context, user *model.User) error {
+	_, unlock, err := u.s.Lock(ctx)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	p, err := u.s.path("users", user.Username+".json")
 	if err != nil {
 		return err
@@ -50,9 +53,12 @@ func (u users) Create(_ context.Context, user *model.User) error {
 	return writeJSON(p, user)
 }
 
-func (u users) Update(_ context.Context, user *model.User) error {
-	u.s.mu.Lock()
-	defer u.s.mu.Unlock()
+func (u users) Update(ctx context.Context, user *model.User) error {
+	_, unlock, err := u.s.Lock(ctx)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	p, err := u.s.path("users", user.Username+".json")
 	if err != nil {
 		return err
@@ -63,9 +69,12 @@ func (u users) Update(_ context.Context, user *model.User) error {
 	return writeJSON(p, user)
 }
 
-func (u users) Delete(_ context.Context, username string) error {
-	u.s.mu.Lock()
-	defer u.s.mu.Unlock()
+func (u users) Delete(ctx context.Context, username string) error {
+	_, unlock, err := u.s.Lock(ctx)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	p, err := u.s.path("users", username+".json")
 	if err != nil {
 		return storage.ErrNotFound
@@ -99,9 +108,12 @@ func (t tokens) Lookup(_ context.Context, token string) (string, error) {
 	return rec.Username, nil
 }
 
-func (t tokens) Set(_ context.Context, username, token string) error {
-	t.s.mu.Lock()
-	defer t.s.mu.Unlock()
+func (t tokens) Set(ctx context.Context, username, token string) error {
+	_, unlock, err := t.s.Lock(ctx)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	if err := revokeLocked(t.s, username); err != nil {
 		return err
 	}
@@ -109,9 +121,12 @@ func (t tokens) Set(_ context.Context, username, token string) error {
 		tokenRecord{Username: username, Created: time.Now().UTC()})
 }
 
-func (t tokens) Revoke(_ context.Context, username string) error {
-	t.s.mu.Lock()
-	defer t.s.mu.Unlock()
+func (t tokens) Revoke(ctx context.Context, username string) error {
+	_, unlock, err := t.s.Lock(ctx)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	return revokeLocked(t.s, username)
 }
 
@@ -156,9 +171,12 @@ func (n namespaces) List(_ context.Context) ([]*model.Namespace, error) {
 	return out, err
 }
 
-func (n namespaces) Create(_ context.Context, ns *model.Namespace) error {
-	n.s.mu.Lock()
-	defer n.s.mu.Unlock()
+func (n namespaces) Create(ctx context.Context, ns *model.Namespace) error {
+	_, unlock, err := n.s.Lock(ctx)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	p, err := n.s.path("namespaces", ns.Name+".json")
 	if err != nil {
 		return err
@@ -172,9 +190,12 @@ func (n namespaces) Create(_ context.Context, ns *model.Namespace) error {
 	return writeJSON(p, ns)
 }
 
-func (n namespaces) Update(_ context.Context, ns *model.Namespace) error {
-	n.s.mu.Lock()
-	defer n.s.mu.Unlock()
+func (n namespaces) Update(ctx context.Context, ns *model.Namespace) error {
+	_, unlock, err := n.s.Lock(ctx)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	p, err := n.s.path("namespaces", ns.Name+".json")
 	if err != nil {
 		return err
@@ -185,9 +206,12 @@ func (n namespaces) Update(_ context.Context, ns *model.Namespace) error {
 	return writeJSON(p, ns)
 }
 
-func (n namespaces) Delete(_ context.Context, name string) error {
-	n.s.mu.Lock()
-	defer n.s.mu.Unlock()
+func (n namespaces) Delete(ctx context.Context, name string) error {
+	_, unlock, err := n.s.Lock(ctx)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	p, err := n.s.path("namespaces", name+".json")
 	if err != nil {
 		return storage.ErrNotFound

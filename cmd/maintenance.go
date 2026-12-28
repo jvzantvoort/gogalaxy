@@ -19,8 +19,8 @@ import (
 
 var maintenanceCmd = &cobra.Command{
 	Use:   "maintenance",
-	Short: "Create, schedule and restore backups",
-	Long: `Create, schedule and restore backups.
+	Short: "Create, schedule and restore backups, and check the data",
+	Long: `Create, schedule and restore backups, and check the data.
 
 A backup contains everything in the storage directory: users, tokens,
 namespaces, collections, roles and mirrors. It does not contain the
@@ -117,7 +117,7 @@ backups are never removed.`,
 			}
 			defer a.Close()
 			if disable {
-				if err := a.svc.DeleteBackupSchedule(); err != nil {
+				if err := a.svc.DeleteBackupSchedule(cmd.Context()); err != nil {
 					return err
 				}
 				fmt.Println("Scheduled backups are disabled; existing backups are kept")
@@ -125,7 +125,7 @@ backups are never removed.`,
 			}
 			var b *service.BackupSchedule
 			if f.Changed("interval") || f.Changed("keep") {
-				b, err = a.svc.SetBackupSchedule(interval, keep)
+				b, err = a.svc.SetBackupSchedule(cmd.Context(), interval, keep)
 			} else {
 				b, err = a.svc.GetBackupSchedule()
 			}
@@ -209,7 +209,45 @@ verified before anything is changed, and the current data is backed up first.`,
 	return cmd
 }
 
+func newCheckCmd() *cobra.Command {
+	var repair bool
+	cmd := &cobra.Command{
+		Use:   "check",
+		Short: "Check that users, namespaces and roles have unique IDs",
+		Long: `Check that users, namespaces and roles have unique IDs. Up to version 0.4.0
+IDs could be used twice when a command ran while the server was writing. With
+a duplicate role ID, "ansible-galaxy role install" can install the wrong role.
+The server repairs this when it starts.`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			a, err := openMaintenance()
+			if err != nil {
+				return err
+			}
+			defer a.Close()
+			problems, err := a.svc.CheckIDs(cmd.Context(), repair)
+			for _, p := range problems {
+				fmt.Println(p)
+			}
+			switch {
+			case err != nil:
+				return err
+			case len(problems) == 0:
+				fmt.Println("No problems found")
+			case repair:
+				fmt.Printf("Problems repaired: %d\n", len(problems))
+			default:
+				return fmt.Errorf("problems found: %d; use --repair to fix them", len(problems))
+			}
+			return nil
+		},
+	}
+	cmd.Flags().BoolVar(&repair, "repair", false, "give objects without a unique ID a new one")
+	return cmd
+}
+
 func init() {
-	maintenanceCmd.AddCommand(newBackupCmd(), newBackupListCmd(), newBackupScheduleCmd(), newRestoreCmd())
+	maintenanceCmd.AddCommand(newBackupCmd(), newBackupListCmd(), newBackupScheduleCmd(), newRestoreCmd(),
+		newCheckCmd())
 	rootCmd.AddCommand(maintenanceCmd)
 }

@@ -40,6 +40,11 @@ type Store interface {
 	Tasks() TaskStore
 	Mirrors() MirrorStore
 	Artifacts() ArtifactStore
+	// Lock keeps all other writers out, also those in other processes, until
+	// unlock is called. Take it around reading, changing and saving an object.
+	// Calls made with the returned context do not wait for the lock again;
+	// that context must not be used after unlock or by another goroutine.
+	Lock(ctx context.Context) (locked context.Context, unlock func(), err error)
 	Close() error
 }
 
@@ -155,13 +160,28 @@ type Backuper interface {
 // AsBackuper returns the Backuper of s, looking through wrappers that have
 // an Unwrap method.
 func AsBackuper(s Store) (Backuper, bool) {
+	return find[Backuper](s)
+}
+
+// IDChecker is optionally implemented by a Store that can check its numeric IDs.
+type IDChecker interface {
+	// CheckIDs describes the objects without a unique ID. With repair they
+	// get a new one.
+	CheckIDs(ctx context.Context, repair bool) (problems []string, err error)
+}
+
+// AsIDChecker returns the IDChecker of s, like AsBackuper.
+func AsIDChecker(s Store) (IDChecker, bool) { return find[IDChecker](s) }
+
+func find[T any](s Store) (T, bool) {
 	for {
-		if b, ok := s.(Backuper); ok {
-			return b, true
+		if t, ok := s.(T); ok {
+			return t, true
 		}
 		w, ok := s.(interface{ Unwrap() Store })
 		if !ok {
-			return nil, false
+			var none T
+			return none, false
 		}
 		s = w.Unwrap()
 	}
