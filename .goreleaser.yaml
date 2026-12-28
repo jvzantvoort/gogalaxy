@@ -90,6 +90,11 @@ nfpms:
       postinstall: packaging/rpm/postinstall.sh
       preremove: packaging/rpm/preremove.sh
       postremove: packaging/rpm/postremove.sh
+    rpm:
+      signature:
+        # Unsigned when not set. The passphrase of the key is read from
+        # NFPM_GOGALAXY_RPM_PASSPHRASE.
+        key_file: '{{ envOrDefault "RPM_SIGNING_KEY_FILE" "" }}'
 
 checksum:
   name_template: checksums.txt
