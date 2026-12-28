@@ -96,6 +96,24 @@ jobs:
             dist/checksums.txt
           retention-days: 7
 
+  rpm-arm64:
+    name: Install the ARM RPM
+    runs-on: ubuntu-24.04-arm
+    needs: build
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: snapshot
+          path: dist
+      - name: Install the RPM on Rocky Linux 10
+        run: |
+          docker run --rm -v "$PWD/dist:/dist:ro" quay.io/rockylinux/rockylinux:10 sh -euxc '
+            dnf -y install /dist/gogalaxy-*.aarch64.rpm
+            rpm -V gogalaxy
+            setpriv --reuid=gogalaxy --regid=gogalaxy --clear-groups gogalaxy setup
+            dnf -y remove gogalaxy
+            test -e /var/lib/gogalaxy/users/admin.json'
+
   pr-title:
     name: Conventional PR title
     if: github.event_name == 'pull_request'
