@@ -80,6 +80,45 @@ func TestBrowse(t *testing.T) {
 	}
 }
 
+func TestAssets(t *testing.T) {
+	// The welcome page uses them too, so they do not depend on anonymous access.
+	e := newEnv(t, map[string]any{"auth.anonymous_read": false, "server.public_url": "https://example.com/galaxy"})
+	req, _ := http.NewRequest(http.MethodGet, e.srv.URL+"/", nil)
+	req.Header.Set("Accept", "text/html")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	page, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if !strings.Contains(resp.Header.Get("Content-Security-Policy"), "img-src 'self'") {
+		t.Error("the policy blocks images")
+	}
+	for path, contentType := range map[string]string{
+		"/favicon.ico": "image/x-icon", "/assets/galaxy-favicon.png": "image/png", "/assets/galaxy-main.png": "image/png",
+	} {
+		if !strings.Contains(string(page), `"/galaxy`+path+`"`) {
+			t.Errorf("%s is not used in\n%s", path, page)
+		}
+		req, _ := http.NewRequest(http.MethodGet, e.srv.URL+path, nil)
+		for _, want := range []int{http.StatusOK, http.StatusNotModified} {
+			resp, err := http.DefaultClient.Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			body, _ := io.ReadAll(resp.Body)
+			resp.Body.Close()
+			if resp.StatusCode != want || (want == http.StatusOK) != (len(body) > 0) {
+				t.Errorf("%s: status %d, %d bytes", path, resp.StatusCode, len(body))
+			}
+			if want == http.StatusOK && resp.Header.Get("Content-Type") != contentType {
+				t.Errorf("%s: %s", path, resp.Header.Get("Content-Type"))
+			}
+			req.Header.Set("If-None-Match", resp.Header.Get("ETag"))
+		}
+	}
+}
+
 func TestBrowsePages(t *testing.T) {
 	e := newEnv(t, nil)
 	for i := range 51 {
