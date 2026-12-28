@@ -1,0 +1,49 @@
+[Unit]
+Description=gogalaxy Ansible Galaxy server
+Documentation=https://github.com/jvzantvoort/gogalaxy
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=exec
+User=gogalaxy
+Group=gogalaxy
+ExecStart=/usr/local/bin/gogalaxy serve --config /etc/gogalaxy/gogalaxy.yaml
+Restart=on-failure
+RestartSec=5s
+# Must exceed server.shutdown_timeout (15s by default).
+TimeoutStopSec=30s
+
+# Creates /var/lib/gogalaxy, the only persistent location the service may write.
+StateDirectory=gogalaxy
+StateDirectoryMode=0750
+WorkingDirectory=/var/lib/gogalaxy
+UMask=0027
+
+# Hardening. To listen on a port below 1024, see "Running as a service" in
+# the README.
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

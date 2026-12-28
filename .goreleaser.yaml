@@ -35,6 +35,7 @@ archives:
     files:
       - README.md
       - gogalaxy.example.yaml
+      - packaging/systemd/*
       - LICENSE*
       - CHANGELOG*
 

@@ -55,6 +55,57 @@ See [`gogalaxy.example.yaml`](gogalaxy.example.yaml). Values come from flags,
 then `GOGALAXY_*` environment variables (`storage.path` →
 `GOGALAXY_STORAGE_PATH`), then the configuration file, then defaults.
 
+## Running as a service
+
+For RHEL 10 / Rocky Linux 10 (and other systemd distributions). From a source
+checkout:
+
+```sh
+make build
+sudo make install-service
+sudo systemctl enable --now gogalaxy      # start now and at every boot
+```
+
+From an unpacked Linux release archive, run `sudo ./packaging/systemd/install.sh`
+instead of the two `make` commands. Repeat the installation to upgrade; a
+running service is restarted and the configuration is left alone.
+
+This creates a `gogalaxy` system user and installs:
+
+| Path | Purpose |
+|---|---|
+| `/usr/local/bin/gogalaxy` | binary |
+| `/etc/gogalaxy/gogalaxy.yaml` | configuration; restart the service after changes |
+| `/var/lib/gogalaxy` | data |
+| `/etc/systemd/system/gogalaxy.service` | unit |
+
+Run management commands as the `gogalaxy` user. Files created by root would
+not be readable by the service:
+
+```sh
+cd /
+sudo -u gogalaxy /usr/local/bin/gogalaxy user add admin --superuser
+```
+
+Open the firewall and follow the log:
+
+```sh
+sudo firewall-cmd --permanent --add-port=8000/tcp && sudo firewall-cmd --reload
+journalctl -u gogalaxy -f
+```
+
+The service has no privileges to listen on ports below 1024. To use e.g.
+`:443`, run `sudo systemctl edit gogalaxy`, add the following and restart:
+
+```ini
+[Service]
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+```
+
+The unit cannot see `/home`, so keep TLS certificates and keys elsewhere, readable
+by the `gogalaxy` group (for example in `/etc/gogalaxy`).
+
 ## Permissions
 
 * Superusers may do anything.
@@ -115,9 +166,14 @@ GitHub Actions:
 
 * **CI** (`.github/workflows/ci.yml`, every push and PR): `go mod tidy` check,
   golangci-lint, race tests with coverage on the go.mod and stable Go
-  versions, govulncheck, and a GoReleaser snapshot build of all binaries and
-  the container image. PR titles must follow
+  versions, and a GoReleaser snapshot build of all binaries and the container
+  image. PR titles must follow
   [Conventional Commits](https://www.conventionalcommits.org/).
+* **Security** (`.github/workflows/security.yml`, every push to `main`, every
+  PR and weekly): govulncheck on the source and a Grype scan of the container
+  image, which fails on high or critical vulnerabilities that have a fix. The
+  weekly run also scans the published `latest` image; if only that scan fails,
+  a new release is needed.
 * **Release** (`.github/workflows/release.yml`): versions come from the
   commit messages on `main`. release-please keeps a release PR open with the
   next version and `CHANGELOG.md` (`fix:` → patch, `feat:` → minor while
@@ -127,6 +183,10 @@ GitHub Actions:
   and pushes `ghcr.io/jvzantvoort/gogalaxy:{X.Y.Z,X.Y,latest}`.
   Pushing a `v*` tag by hand also produces a release.
 * **Dependabot** keeps Go modules, actions and the base image current.
+
+Releases are built, and scanned by govulncheck, with the Go version of the
+`toolchain` line in `go.mod`. When the scan reports standard library
+vulnerabilities, update it: `go get toolchain@go1.x.y`.
 
 Container usage:
 

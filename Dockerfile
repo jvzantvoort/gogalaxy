@@ -5,6 +5,9 @@ FROM alpine:3.24
 
 ARG TARGETPLATFORM
 
+# The base image lags behind Alpine's security updates.
+RUN apk upgrade --no-cache
+
 RUN addgroup -S -g 1000 gogalaxy \
  && adduser -S -D -H -u 1000 -G gogalaxy gogalaxy \
  && mkdir -p /data /etc/gogalaxy \

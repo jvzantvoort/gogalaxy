@@ -9,10 +9,14 @@ LDFLAGS := -s -w \
 	-X $(PKG)/internal/version.Date=$(DATE)
 CONTAINER ?= $(shell command -v docker 2>/dev/null || command -v podman 2>/dev/null)
 
-.PHONY: build test cover lint vet fmt tidy snapshot docker clean
+.PHONY: build install-service test cover lint vet fmt tidy snapshot docker clean
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags '$(LDFLAGS)' -o $(BINARY) .
+
+# Install as a systemd service: make build && sudo make install-service
+install-service:
+	./packaging/systemd/install.sh
 
 test:
 	go test -race ./...
