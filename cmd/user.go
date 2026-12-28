@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 	"text/tabwriter"
+	"time"
 
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
@@ -90,7 +91,7 @@ authenticate with an API token.`,
 			}
 			fmt.Printf("Created user %s (id %d)\n", u.Username, u.ID)
 			if token {
-				t, err := a.svc.IssueToken(cmd.Context(), u.Username)
+				t, _, err := a.svc.IssueToken(cmd.Context(), u.Username, "")
 				if err != nil {
 					return err
 				}
@@ -208,34 +209,87 @@ func newUserPasswdCmd() *cobra.Command {
 }
 
 func newUserTokenCmd() *cobra.Command {
-	var revoke bool
+	var name string
+	var list, revoke, all bool
 	cmd := &cobra.Command{
 		Use:   "token <username>",
-		Short: "Create (replacing any existing) or revoke the API token of a user",
-		Args:  cobra.ExactArgs(1),
+		Short: "Create, list or revoke the API tokens of a user",
+		Long: `Create, list or revoke the API tokens of a user. A user can have several
+tokens with different names, for example one per computer. Creating a token
+replaces the one with the same name. Tokens are shown only once.`,
+		Example: "  gogalaxy user token alice --name laptop\n  gogalaxy user token alice --list\n  gogalaxy user token alice --revoke --name laptop",
+		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if all && !revoke {
+				return errors.New("--all can only be used with --revoke")
+			}
 			a, err := openApp()
 			if err != nil {
 				return err
 			}
 			defer a.Close()
-			if revoke {
-				if err := a.svc.RevokeToken(cmd.Context(), args[0]); err != nil {
+			ctx, user := cmd.Context(), args[0]
+			switch {
+			case list:
+				return listTokens(cmd, a, user)
+			case all:
+				if err := a.svc.RevokeAllTokens(ctx, user); err != nil {
 					return err
 				}
-				fmt.Printf("Token of %s revoked\n", args[0])
+				fmt.Printf("All tokens of %s revoked\n", user)
+				return nil
+			case revoke:
+				if err := a.svc.RevokeToken(ctx, user, name); err != nil {
+					return err
+				}
+				fmt.Printf("Token %q of %s revoked\n", name, user)
+				left, err := a.svc.ListTokens(ctx, user)
+				if err != nil {
+					return err
+				}
+				if len(left) > 0 {
+					names := make([]string, 0, len(left))
+					for _, t := range left {
+						names = append(names, t.Name)
+					}
+					fmt.Printf("Still valid: %s (use --all to revoke every token)\n", strings.Join(names, ", "))
+				}
 				return nil
 			}
-			t, err := a.svc.IssueToken(cmd.Context(), args[0])
+			t, replaced, err := a.svc.IssueToken(ctx, user, name)
 			if err != nil {
 				return err
+			}
+			if replaced {
+				// On stderr, so that scripts can read the token from stdout.
+				fmt.Fprintf(os.Stderr, "The previous token %q of %s no longer works; use --name to create an additional one\n", name, user)
 			}
 			fmt.Println(t)
 			return nil
 		},
 	}
-	cmd.Flags().BoolVar(&revoke, "revoke", false, "revoke the token instead of creating one")
+	f := cmd.Flags()
+	f.StringVar(&name, "name", model.DefaultToken, "name of the token")
+	f.BoolVar(&list, "list", false, "list the names of the tokens")
+	f.BoolVar(&revoke, "revoke", false, "revoke the token instead of creating one")
+	f.BoolVar(&all, "all", false, "with --revoke: revoke all tokens of the user")
+	cmd.MarkFlagsMutuallyExclusive("list", "revoke")
+	cmd.MarkFlagsMutuallyExclusive("list", "name")
+	cmd.MarkFlagsMutuallyExclusive("all", "name")
 	return cmd
+}
+
+func listTokens(cmd *cobra.Command, a *app, username string) error {
+	tokens, err := a.svc.ListTokens(cmd.Context(), username)
+	if err != nil {
+		return err
+	}
+	tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
+	fmt.Fprintln(tw, "NAME\tCREATED")
+	for _, t := range tokens {
+		fmt.Fprintf(tw, "%s\t%s\n", t.Name, t.Created.Local().Format(time.DateTime))
+	}
+	return tw.Flush()
 }
 
 func newUserDeleteCmd() *cobra.Command {

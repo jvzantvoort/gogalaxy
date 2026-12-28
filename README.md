@@ -31,8 +31,28 @@ token = <token>
 ```
 
 `url = http://localhost:8000/` works too. A repository can be targeted with
-`url = http://localhost:8000/api/galaxy/content/<repository>/`. Users can
-also get a token with `curl -X POST -u alice:pw http://localhost:8000/api/galaxy/v3/auth/token/`.
+`url = http://localhost:8000/api/galaxy/content/<repository>/`.
+
+### Tokens
+
+A user can have several tokens, for example one per computer, so that one can
+be replaced or revoked without disturbing the others:
+
+```sh
+gogalaxy user token alice --name laptop            # prints the token once
+gogalaxy user token alice --list
+gogalaxy user token alice --revoke --name laptop   # or --all
+```
+
+Creating a token replaces the one with the same name. Without `--name` that is
+the token named `default`, which `user add --token` creates too. Users with a
+password can do the same over HTTP:
+
+```sh
+curl -X POST -u alice:pw 'http://localhost:8000/api/galaxy/v3/auth/token/?name=laptop'
+```
+
+`GET` lists the names, and `DELETE` with a `name` revokes a token.
 
 ## Commands
 
