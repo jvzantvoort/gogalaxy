@@ -1,3 +1,5 @@
+<img src="internal/api/assets/galaxy-favicon.png" alt="" width="160" align="right">
+
 # gogalaxy
 
 A single binary Ansible Galaxy server. It speaks the galaxy_ng API, so
@@ -455,3 +457,7 @@ the same directory at once is not supported.
 ## License
 
 [MIT](LICENSE)
+
+The images in `internal/api/assets` show a character based on the
+[Go gopher](https://go.dev/blog/gopher), designed by Renee French and licensed
+under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

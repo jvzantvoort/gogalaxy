@@ -4,19 +4,34 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}}{{if ne .Title "gogalaxy"}} - gogalaxy{{end}}</title>
+<link rel="icon" href="{{.Base}}/favicon.ico" sizes="16x16 32x32 48x48 64x64 128x128 256x256">
+<link rel="icon" href="{{.Base}}/assets/galaxy-favicon.png" type="image/png" sizes="512x512">
+<link rel="apple-touch-icon" href="{{.Base}}/assets/galaxy-favicon.png">
 <style>
-:root { color-scheme: light dark }
-body { font: 1rem/1.5 system-ui, sans-serif; max-width: 60rem; margin: 2rem auto; padding: 0 1rem; overflow-wrap: anywhere }
-pre { padding: 1rem; overflow-x: auto; border: 1px solid; border-radius: .25rem }
+:root { color-scheme: dark }
+html { background: #070a18 }
+body { font: 1rem/1.5 system-ui, sans-serif; margin: 0; color: #eef0f8; overflow-wrap: anywhere }
+/* A separate layer: "background-attachment: fixed" does not work on phones. */
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: url("{{.Base}}/assets/galaxy-main.png") 30% center / cover no-repeat }
+main { box-sizing: border-box; max-width: 62rem; margin: 2rem auto; padding: 1rem 2rem; background: #070a18e0; border: 1px solid #fff3; border-radius: .75rem }
+h1 { line-height: 1.2 }
+a { color: #8fc7ff }
+pre { padding: 1rem; overflow-x: auto; background: #0006; border: 1px solid #fff4; border-radius: .25rem }
 pre.text { white-space: pre-wrap }
 table { border-collapse: collapse; width: 100% }
-th, td { text-align: left; vertical-align: top; padding: .4rem .8rem .4rem 0; border-bottom: 1px solid #8886 }
+th, td { text-align: left; vertical-align: top; padding: .4rem .8rem .4rem 0; border-bottom: 1px solid #fff3 }
 input, button { font: inherit; padding: .3rem .6rem }
 dt { font-weight: 600 }
 dd { margin: 0 0 .5rem }
+@media (max-width: 64rem) { main { margin: 1rem; padding: .5rem 1rem } }
+/* The start page leaves the left of the picture free, or the top on small screens. */
+main.start { margin-top: 45vh }
+@media (min-width: 64rem) { main.start { width: 43vw; margin: 12vh 4vw 2rem auto } }
 </style>
 </head>
 <body>
+<main{{if eq .Title "gogalaxy"}} class="start"{{end}}>
 {{template "content" .}}
+</main>
 </body>
 </html>

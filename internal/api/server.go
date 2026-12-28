@@ -52,6 +52,7 @@ func NewHandler(o Options) http.Handler {
 	})
 
 	r.Get("/", h.welcome)
+	assetRoutes(r)
 	if cfg.Auth.AnonymousRead {
 		r.Route("/browse", h.browseRoutes)
 	}
