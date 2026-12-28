@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/jvzantvoort/gogalaxy/compare/v0.8.0...v0.9.0) (2026-12-28)
+
+
+### Features
+
+* show on the start page whether mirror sources work ([#35](https://github.com/jvzantvoort/gogalaxy/issues/35)) ([0ceb4ae](https://github.com/jvzantvoort/gogalaxy/commit/0ceb4ae9522d232c56440ca9b5fa8d0867b26348))
+
 ## [0.8.0](https://github.com/jvzantvoort/gogalaxy/compare/v0.7.0...v0.8.0) (2026-12-28)
 
 
