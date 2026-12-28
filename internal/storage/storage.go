@@ -36,6 +36,7 @@ type Store interface {
 	Collections() CollectionStore
 	Roles() RoleStore
 	Tasks() TaskStore
+	Mirrors() MirrorStore
 	Artifacts() ArtifactStore
 	Close() error
 }
@@ -100,6 +101,15 @@ type RoleStore interface {
 type TaskStore interface {
 	Get(ctx context.Context, id string) (*model.Task, error)
 	Save(ctx context.Context, t *model.Task) error
+}
+
+// MirrorStore persists mirrors, identified by kind, namespace and name.
+type MirrorStore interface {
+	List(ctx context.Context) ([]*model.Mirror, error)
+	Get(ctx context.Context, kind, namespace, name string) (*model.Mirror, error)
+	// Save creates or replaces a mirror.
+	Save(ctx context.Context, m *model.Mirror) error
+	Delete(ctx context.Context, kind, namespace, name string) error
 }
 
 // Artifact kinds.

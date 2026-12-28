@@ -49,6 +49,13 @@ auth:
   # Allow browsing and downloading without credentials.
   anonymous_read: true
 
+# Defaults for "gogalaxy mirror"; every mirror can override them.
+mirror:
+  source: https://galaxy.ansible.com
+  interval: 1w  # e.g. 12h, 1d or 2w
+  # Number of latest versions to import. Older ones are kept once imported.
+  versions: 3
+
 log:
   level: info   # debug, info, warn, error
   format: text  # text or json

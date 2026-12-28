@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -27,6 +28,7 @@ type Config struct {
 	Storage StorageConfig `mapstructure:"storage"`
 	Content ContentConfig `mapstructure:"content"`
 	Auth    AuthConfig    `mapstructure:"auth"`
+	Mirror  MirrorConfig  `mapstructure:"mirror"`
 	Log     LogConfig     `mapstructure:"log"`
 }
 
@@ -92,6 +94,38 @@ type AuthConfig struct {
 	Options map[string]map[string]any `mapstructure:"options"`
 }
 
+// MirrorConfig holds the defaults of mirrored collections and roles.
+type MirrorConfig struct {
+	// Source is the URL of the Galaxy server to mirror from.
+	Source string `mapstructure:"source"`
+	// Interval is the time between checks, see ParseInterval.
+	Interval string `mapstructure:"interval"`
+	// Versions is the number of latest versions to mirror.
+	Versions int `mapstructure:"versions"`
+}
+
+// ParseInterval parses a mirror interval: a Go duration such as 12h, or a
+// number of days (1d) or weeks (2w). The minimum is one minute.
+func ParseInterval(s string) (time.Duration, error) {
+	var d time.Duration
+	var err error
+	unit := map[byte]time.Duration{'d': 24 * time.Hour, 'w': 7 * 24 * time.Hour}
+	if s != "" && unit[s[len(s)-1]] != 0 {
+		var n uint64
+		n, err = strconv.ParseUint(s[:len(s)-1], 10, 12) // up to 78 years
+		d = time.Duration(n) * unit[s[len(s)-1]]         //nolint:gosec // at most 12 bits
+	} else {
+		d, err = time.ParseDuration(s)
+	}
+	if err != nil {
+		return 0, fmt.Errorf("invalid interval %q, expected e.g. 12h, 1d or 2w", s)
+	}
+	if d < time.Minute {
+		return 0, fmt.Errorf("invalid interval %q, the minimum is 1m", s)
+	}
+	return d, nil
+}
+
 // LogConfig controls logging.
 type LogConfig struct {
 	Level  string `mapstructure:"level"`
@@ -125,6 +159,10 @@ func SetDefaults(v *viper.Viper) {
 
 	v.SetDefault("auth.backends", []string{"token", "basic"})
 	v.SetDefault("auth.anonymous_read", true)
+
+	v.SetDefault("mirror.source", "https://galaxy.ansible.com")
+	v.SetDefault("mirror.interval", "1w")
+	v.SetDefault("mirror.versions", 3)
 
 	v.SetDefault("log.level", "info")
 	v.SetDefault("log.format", "text")
@@ -207,6 +245,12 @@ func (c *Config) Validate() error {
 	}
 	if (c.Server.TLSCert == "") != (c.Server.TLSKey == "") {
 		return fmt.Errorf("server.tls_cert and server.tls_key must be set together")
+	}
+	if _, err := ParseInterval(c.Mirror.Interval); err != nil {
+		return fmt.Errorf("mirror.interval: %w", err)
+	}
+	if c.Mirror.Versions < 1 {
+		return fmt.Errorf("mirror.versions must be at least 1")
 	}
 	return nil
 }

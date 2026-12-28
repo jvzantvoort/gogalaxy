@@ -146,6 +146,30 @@ func (r *Role) Version(name string) *RoleVersion {
 	return nil
 }
 
+// Mirror kinds.
+const (
+	MirrorCollection = "collection"
+	MirrorRole       = "role"
+)
+
+// Mirror is a collection or role that is kept up to date with another Galaxy
+// server. Empty settings follow the configured defaults.
+type Mirror struct {
+	Kind       string `json:"kind"`
+	Namespace  string `json:"namespace"`
+	Name       string `json:"name"`
+	Source     string `json:"source,omitempty"`
+	Interval   string `json:"interval,omitempty"`
+	Versions   int    `json:"versions,omitempty"`
+	Repository string `json:"repository,omitempty"`
+
+	Created     time.Time `json:"created"`
+	LastCheck   time.Time `json:"last_check,omitzero"`
+	LastSuccess time.Time `json:"last_success,omitzero"`
+	// LastError is empty when the last check succeeded.
+	LastError string `json:"last_error,omitempty"`
+}
+
 // Task states.
 const (
 	TaskWaiting   = "waiting"

@@ -43,6 +43,7 @@ also get a token with `curl -X POST -u alice:pw http://localhost:8000/api/galaxy
 | `namespace create/list/add-owner/remove-owner/delete` | manage namespaces and their owners |
 | `collection import/list/delete/deprecate` | manage collections without going through the API |
 | `role import/list/delete` | manage roles; `role import` accepts an archive or a role directory |
+| `mirror collection/role/list/sync/remove` | mirror content from another Galaxy server |
 | `config show` | print the effective configuration |
 | `version` | print version, storage drivers and auth backends |
 
@@ -54,6 +55,36 @@ the server is up.
 See [`gogalaxy.example.yaml`](gogalaxy.example.yaml). Values come from flags,
 then `GOGALAXY_*` environment variables (`storage.path` →
 `GOGALAXY_STORAGE_PATH`), then the configuration file, then defaults.
+
+## Mirroring
+
+Keep selected collections and roles up to date with galaxy.ansible.com, or
+with any other server that speaks the Galaxy API:
+
+```sh
+gogalaxy mirror collection netbox.netbox
+gogalaxy mirror collection ansible.utils --interval 1d --versions 5
+gogalaxy mirror role geerlingguy.docker --source https://galaxy.example.com
+gogalaxy mirror list
+gogalaxy mirror sync                       # check everything now
+gogalaxy mirror remove collection netbox.netbox
+```
+
+`mirror collection` and `mirror role` import the latest versions right away;
+after that `gogalaxy serve` checks the source every week and imports new
+versions. Repeat the command with other flags to change a mirror. The defaults
+(source, interval and the last 3 versions) are set in the `mirror` section of
+the configuration.
+
+* Pre-releases are only mirrored when there are no stable versions.
+* Versions are never removed, neither when they drop out of the last 3 nor by
+  `mirror remove`. Use `collection delete` or `role delete`.
+* A failed check is retried after an hour; `mirror list` shows the error.
+* Dependencies are not mirrored automatically; add a mirror for each.
+* The source is accessed without credentials. The proxy environment variables
+  (`HTTPS_PROXY`, `NO_PROXY`) are honoured. Roles on galaxy.ansible.com are
+  downloaded from github.com.
+* Checksums of collections are verified. The roles API does not provide any.
 
 ## Running as a service
 
@@ -137,6 +168,7 @@ internal/model          domain types
 internal/storage        storage interfaces and driver registry
 internal/storage/file   file based driver
 internal/auth           authenticator interface/registry (token, basic), policy, URL signer
+internal/galaxy         client for the Galaxy servers that are mirrored
 internal/service        business logic shared by API and CLI
 internal/importer       collection and role archive inspection
 internal/api            router; v3 (collections), v1 (roles), ee (execution environment stubs), httpx helpers
@@ -207,6 +239,7 @@ data/repositories/.generation          (token that changes on every collection w
 data/roles/<namespace>/<name>.json
 data/roles/.index/<id>                 (role ID -> namespace/name, rebuilt on demand)
 data/tasks/<id>.json
+data/mirrors/{collection,role}/<namespace>.<name>.json
 data/artifacts/{collections,roles}/<file>.tar.gz
 ```
 
