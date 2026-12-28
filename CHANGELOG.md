@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/jvzantvoort/gogalaxy/compare/v0.7.0...v0.8.0) (2026-12-28)
+
+
+### Features
+
+* show the documentation of modules, plugins and roles ([#31](https://github.com/jvzantvoort/gogalaxy/issues/31)) ([0c9b7ad](https://github.com/jvzantvoort/gogalaxy/commit/0c9b7ad68c3f3f45a7b903f7162c462fab9cbd04))
+
 ## [0.7.0](https://github.com/jvzantvoort/gogalaxy/compare/v0.6.0...v0.7.0) (2026-12-28)
 
 
