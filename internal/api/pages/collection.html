@@ -1,0 +1,25 @@
+{{define "content"}}{{$base := .Base}}<p><a href="{{.Base}}/browse/">All collections and roles</a></p>
+<h1>{{.Title}} {{.Data.Shown.Version}}</h1>
+{{with .Data}}{{$repo := .Repo}}{{if .Collection.Deprecated}}<p><strong>This collection is deprecated.</strong></p>
+{{end}}{{with .Shown}}<p>{{.Metadata.Description}}</p>
+<pre>ansible-galaxy collection install {{.FQCN}}:{{.Version}}</pre>
+<dl>
+{{with .Metadata.Authors}}<dt>Authors</dt><dd>{{join . ", "}}</dd>
+{{end}}{{with .Metadata.License}}<dt>License</dt><dd>{{join . ", "}}</dd>
+{{end}}{{with .RequiresAnsible}}<dt>Requires Ansible</dt><dd>{{.}}</dd>
+{{end}}{{with .Metadata.Dependencies}}<dt>Dependencies</dt>{{range $name, $version := .}}<dd>{{$name}} {{$version}}</dd>{{end}}
+{{end}}{{with .Metadata.Tags}}<dt>Tags</dt><dd>{{join . ", "}}</dd>
+{{end}}{{with .Metadata.Repository}}<dt>Repository</dt><dd><a href="{{.}}" rel="nofollow noreferrer">{{.}}</a></dd>
+{{end}}{{with .Metadata.Documentation}}<dt>Documentation</dt><dd><a href="{{.}}" rel="nofollow noreferrer">{{.}}</a></dd>
+{{end}}{{with .Metadata.Homepage}}<dt>Homepage</dt><dd><a href="{{.}}" rel="nofollow noreferrer">{{.}}</a></dd>
+{{end}}{{with .Metadata.Issues}}<dt>Issues</dt><dd><a href="{{.}}" rel="nofollow noreferrer">{{.}}</a></dd>
+{{end}}</dl>
+{{end}}<h2>Versions</h2>
+<table>
+<thead><tr><th>Version</th><th>Published here</th></tr></thead>
+<tbody>
+{{range .Versions}}<tr><td><a href="{{$base}}/browse/collections/{{$repo}}/{{.Namespace}}/{{.Name}}/?version={{.Version}}">{{.Version}}</a></td><td>{{date .Created}}</td></tr>
+{{end}}</tbody>
+</table>
+<p>Downloads of all versions: {{.Collection.DownloadCount}}</p>
+{{end}}{{end}}

@@ -1,0 +1,21 @@
+{{define "content"}}<p><a href="{{.Base}}/browse/">All collections and roles</a></p>
+<h1>{{.Title}}</h1>
+{{with .Data}}<p>{{.Description}}</p>
+<pre>ansible-galaxy role install {{.Namespace}}.{{.Name}}</pre>
+<dl>
+{{with .Author}}<dt>Author</dt><dd>{{.}}</dd>
+{{end}}{{with .License}}<dt>License</dt><dd>{{.}}</dd>
+{{end}}{{with .MinAnsibleVersion}}<dt>Requires Ansible</dt><dd>{{.}} or later</dd>
+{{end}}{{with .Tags}}<dt>Tags</dt><dd>{{join . ", "}}</dd>
+{{end}}</dl>
+<h2>Versions</h2>
+<table>
+<thead><tr><th>Version</th><th>Published here</th></tr></thead>
+<tbody>
+{{range .Versions}}<tr><td>{{.Name}}</td><td>{{date .Created}}</td></tr>
+{{end}}</tbody>
+</table>
+<p>Downloads: {{.DownloadCount}}</p>
+{{with .Readme}}<h2>Readme</h2>
+<pre class="text">{{.}}</pre>
+{{end}}{{end}}{{end}}

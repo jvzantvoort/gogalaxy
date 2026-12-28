@@ -15,6 +15,7 @@ package cache
 import (
 	"context"
 	"sync"
+	"sync/atomic"
 
 	"github.com/jvzantvoort/gogalaxy/internal/model"
 	"github.com/jvzantvoort/gogalaxy/internal/storage"
@@ -29,7 +30,7 @@ func Wrap(s storage.Store) (wrapped storage.Store, ok bool) {
 	}
 	return &store{
 		Store: s,
-		cols:  &collections{inner: s.Collections(), tracker: tracker, repos: map[string]*repoCache{}},
+		cols:  &collections{store: s, inner: s.Collections(), tracker: tracker, repos: map[string]*repoCache{}},
 	}, true
 }
 
@@ -44,6 +45,7 @@ func (s *store) Unwrap() storage.Store { return s.Store }
 func (s *store) Collections() storage.CollectionStore { return s.cols }
 
 type collections struct {
+	store   storage.Store
 	inner   storage.CollectionStore
 	tracker storage.ChangeTracker
 
@@ -57,7 +59,7 @@ type repoCache struct {
 	idx *index
 }
 
-// index is an immutable snapshot of a repository.
+// index is a snapshot of a repository; only the download counters change.
 type index struct {
 	gen         string
 	collections []*model.Collection // sorted by namespace, name
@@ -66,6 +68,7 @@ type index struct {
 
 type entry struct {
 	collection *model.Collection
+	downloads  *atomic.Int64              // counted since the index was built
 	versions   []*model.CollectionVersion // highest first
 	byVersion  map[string]*model.CollectionVersion
 	highest    *model.CollectionVersion
@@ -73,20 +76,24 @@ type entry struct {
 
 func key(namespace, name string) string { return namespace + "/" + name }
 
+func (c *collections) repo(name string) *repoCache {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	rc := c.repos[name]
+	if rc == nil {
+		rc = &repoCache{}
+		c.repos[name] = rc
+	}
+	return rc
+}
+
 // snapshot returns an up to date index of repo, rebuilding it when needed.
 func (c *collections) snapshot(ctx context.Context, repo string) (*index, error) {
 	gen, err := c.tracker.CollectionsGeneration(ctx)
 	if err != nil {
 		return nil, err
 	}
-	c.mu.Lock()
-	rc := c.repos[repo]
-	if rc == nil {
-		rc = &repoCache{}
-		c.repos[repo] = rc
-	}
-	c.mu.Unlock()
-
+	rc := c.repo(repo)
 	rc.mu.Lock()
 	defer rc.mu.Unlock()
 	if rc.idx != nil && rc.idx.gen == gen {
@@ -113,6 +120,7 @@ func (c *collections) build(ctx context.Context, repo, gen string) (*index, erro
 		}
 		e := &entry{
 			collection: col,
+			downloads:  new(atomic.Int64),
 			versions:   versions,
 			byVersion:  make(map[string]*model.CollectionVersion, len(versions)),
 			highest:    model.HighestVersion(versions),
@@ -125,8 +133,9 @@ func (c *collections) build(ctx context.Context, repo, gen string) (*index, erro
 	return idx, nil
 }
 
-func copyCollection(c *model.Collection) *model.Collection {
-	cp := *c
+func (e *entry) copyCollection() *model.Collection {
+	cp := *e.collection
+	cp.DownloadCount += e.downloads.Load()
 	return &cp
 }
 
@@ -146,7 +155,7 @@ func (c *collections) ListCollections(ctx context.Context, repo string) ([]*mode
 	}
 	out := make([]*model.Collection, len(idx.collections))
 	for i, col := range idx.collections {
-		out[i] = copyCollection(col)
+		out[i] = idx.entries[key(col.Namespace, col.Name)].copyCollection()
 	}
 	return out, nil
 }
@@ -160,7 +169,7 @@ func (c *collections) GetCollection(ctx context.Context, repo, namespace, name s
 	if e == nil {
 		return nil, storage.ErrNotFound
 	}
-	return copyCollection(e.collection), nil
+	return e.copyCollection(), nil
 }
 
 func (c *collections) ListVersions(ctx context.Context, repo, namespace, name string) ([]*model.CollectionVersion, error) {
@@ -203,6 +212,32 @@ func (c *collections) DeleteVersion(ctx context.Context, repo, namespace, name, 
 	return c.inner.DeleteVersion(ctx, repo, namespace, name, version)
 }
 
+// AddDownloads updates the index in place, as rebuilding it for every counted
+// download would be slow.
+func (c *collections) AddDownloads(ctx context.Context, repo, namespace, name string, n int64) error {
+	// Writers read the index while they hold the store's lock, so that lock
+	// has to be taken first.
+	ctx, unlock, err := c.store.Lock(ctx)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	rc := c.repo(repo)
+	// Keeps the index from being rebuilt between the two steps, which would
+	// count n twice.
+	rc.mu.Lock()
+	defer rc.mu.Unlock()
+	if err := c.inner.AddDownloads(ctx, repo, namespace, name, n); err != nil {
+		return err
+	}
+	if rc.idx != nil {
+		if e := rc.idx.entries[key(namespace, name)]; e != nil {
+			e.downloads.Add(n)
+		}
+	}
+	return nil
+}
+
 // Search implements storage.CollectionSearcher.
 func (c *collections) Search(ctx context.Context, repo string, match func(storage.SearchHit) bool) ([]storage.SearchHit, error) {
 	idx, err := c.snapshot(ctx, repo)
@@ -216,7 +251,7 @@ func (c *collections) Search(ctx context.Context, repo string, match func(storag
 			h := storage.SearchHit{Collection: col, Version: v, Highest: v == e.highest}
 			if match(h) {
 				cv := *v
-				h.Collection, h.Version = copyCollection(col), &cv
+				h.Collection, h.Version = e.copyCollection(), &cv
 				hits = append(hits, h)
 			}
 		}

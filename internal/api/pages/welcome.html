@@ -1,0 +1,11 @@
+{{define "content"}}<h1>gogalaxy</h1>
+<p>This is an Ansible Galaxy server.{{if .Data.Anonymous}} <a href="{{.Base}}/browse/">Browse its collections and roles</a>, or use{{else}} Use{{end}} it with <code>ansible-galaxy</code>, by putting this in <code>ansible.cfg</code>:</p>
+<pre>[galaxy]
+server_list = gogalaxy
+
+[galaxy_server.gogalaxy]
+url = {{.Data.URL}}
+token = &lt;token&gt;</pre>
+<p>{{if .Data.Anonymous}}Without a token you can install collections and roles, but not publish them; leave out the <code>token</code> line.{{else}}A token is required.{{end}}
+The administrator of this server can create a token for you.</p>
+{{end}}

@@ -194,6 +194,24 @@ func (c collections) DeleteVersion(ctx context.Context, repo, namespace, name, v
 	return nil
 }
 
+func (c collections) AddDownloads(ctx context.Context, repo, namespace, name string, n int64) error {
+	_, unlock, err := c.s.Lock(ctx)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	p, err := c.s.path("repositories", repo, namespace, name, "collection.json")
+	if err != nil {
+		return storage.ErrNotFound
+	}
+	var col model.Collection
+	if err := readJSON(p, &col); err != nil {
+		return err
+	}
+	col.DownloadCount += n
+	return writeJSON(p, &col)
+}
+
 type roles struct{ s *Store }
 
 func (r roles) List(_ context.Context) ([]*model.Role, error) {
@@ -362,6 +380,37 @@ func (t tasks) Save(ctx context.Context, task *model.Task) error {
 		return err
 	}
 	return writeJSON(p, task)
+}
+
+func (t tasks) DeleteBefore(ctx context.Context, before time.Time) (int, error) {
+	_, unlock, err := t.s.Lock(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer unlock()
+	dir, err := t.s.path("tasks")
+	if err != nil {
+		return 0, err
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil && !os.IsNotExist(err) {
+		return 0, err
+	}
+	deleted := 0
+	for _, e := range entries {
+		if filepath.Ext(e.Name()) != ".json" {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil || !info.Mode().IsRegular() || !info.ModTime().Before(before) {
+			continue
+		}
+		if err := os.Remove(filepath.Join(dir, e.Name())); err != nil {
+			return deleted, err
+		}
+		deleted++
+	}
+	return deleted, nil
 }
 
 type artifacts struct{ s *Store }

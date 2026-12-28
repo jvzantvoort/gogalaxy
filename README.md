@@ -15,7 +15,7 @@ Choose one:
 
 * **RHEL 10 / Rocky Linux 10**: install the RPM, see
   [Running as a service](#running-as-a-service).
-* **Docker or Podman**: see [Running in a container](#running-in-a-container).
+* **Podman**: see [Running in a container](#running-in-a-container).
 * **Anything else** (Linux, macOS, Windows, FreeBSD): unpack the archive for your
   system from the [latest release](https://github.com/jvzantvoort/gogalaxy/releases/latest)
   and run in that directory:
@@ -75,12 +75,19 @@ curl -X POST -u alice:pw 'http://localhost:8000/api/galaxy/v3/auth/token/?name=l
 
 `GET` lists the names, and `DELETE` with a `name` revokes a token.
 
+## Web pages
+
+Open `/browse/` on the server to search the collections and roles, and to see
+their versions and how to install them. The pages are read-only. They only exist
+while `auth.anonymous_read` is on, because they have no login.
+
 ## Commands
 
 | Command | Purpose |
 |---|---|
 | `setup` | create the configuration file and the first administrator |
 | `serve` | run the API server |
+| `status` | show whether the server, mirrors and backups work, and what is stored |
 | `user add/list/set/passwd/token/delete` | manage accounts and API tokens |
 | `namespace create/list/add-owner/remove-owner/delete` | manage namespaces and their owners |
 | `collection import/list/delete/deprecate` | manage collections without going through the API |
@@ -193,36 +200,36 @@ it by hand.
 
 ## Running in a container
 
-With Docker Compose or podman-compose:
+With `podman-compose` (in EPEL):
 
 ```sh
 curl -LO https://raw.githubusercontent.com/jvzantvoort/gogalaxy/main/compose.yaml
-docker compose up -d
-docker compose exec gogalaxy gogalaxy setup      # first administrator
+podman-compose up -d
+podman-compose exec gogalaxy gogalaxy setup      # first administrator
 ```
 
-Or without Compose; with Podman, replace `docker` by `podman`:
+Or with Podman alone:
 
 ```sh
-docker run -d --name gogalaxy -p 8000:8000 -v gogalaxy-data:/data ghcr.io/jvzantvoort/gogalaxy
-docker exec -it gogalaxy gogalaxy setup
+podman run -d --name gogalaxy -p 8000:8000 -v gogalaxy-data:/data ghcr.io/jvzantvoort/gogalaxy
+podman exec -it gogalaxy gogalaxy setup
 ```
 
 The data is in the volume and stays there when the container is replaced, for
-example to upgrade with `docker compose pull && docker compose up -d`. Settings
+example to upgrade with `podman-compose pull && podman-compose up -d`. Settings
 are environment variables, see [Configuration](#configuration). Run other
 commands in the same way as `setup`.
 
-[Backups](#backups) are made in the volume. Copy them elsewhere, and restore one
-while the server is stopped:
+[Backups](#backups) are made in the volume. Copy them to the current directory,
+and restore one while the server is stopped:
 
 ```sh
-docker compose exec gogalaxy gogalaxy maintenance backup
-docker compose cp gogalaxy:/data/backups .
+podman-compose exec gogalaxy gogalaxy maintenance backup
+podman-compose exec -T gogalaxy tar -C /data -cf - backups | tar -xf -
 
-docker compose stop
-docker compose run --rm gogalaxy maintenance restore <name>
-docker compose start
+podman-compose stop
+podman-compose run --rm gogalaxy maintenance restore <name>
+podman-compose start
 ```
 
 ## Running as a service
@@ -242,7 +249,7 @@ sudo systemctl enable --now gogalaxy      # start now and at every boot
 
 Install a newer version in the same way; a running service is restarted and
 your changes to the configuration are kept. Removing the package leaves the data.
-The packages are not signed; `checksums.txt` in the release has their checksums.
+`checksums.txt` in the release has the checksums of the packages.
 
 ### Installation script
 
@@ -285,6 +292,13 @@ the service could not read files created by root:
 ```sh
 cd /
 sudo -u gogalaxy gogalaxy user add alice --token   # script: /usr/local/bin/gogalaxy
+```
+
+Check that everything works; the command fails when there is a problem, so it
+suits monitoring too (with `--json` if you like):
+
+```sh
+sudo -u gogalaxy gogalaxy status
 ```
 
 Open the firewall and follow the log:
@@ -353,7 +367,7 @@ internal/auth           authenticator interface/registry (token, basic), policy,
 internal/galaxy         client for the Galaxy servers that are mirrored
 internal/service        business logic shared by API and CLI
 internal/importer       collection and role archive inspection
-internal/api            router; v3 (collections), v1 (roles), ee (execution environment stubs), httpx helpers
+internal/api            router and web pages; v3 (collections), v1 (roles), ee (execution environment stubs), httpx helpers
 ```
 
 ### Extending
@@ -373,7 +387,7 @@ internal/api            router; v3 (collections), v1 (roles), ee (execution envi
 ```sh
 make build lint test     # what CI runs, roughly
 make snapshot            # local dry run of a release (all platforms, nothing published)
-make docker              # local container image (docker or podman)
+make docker              # local container image, with podman or docker
 ```
 
 GitHub Actions:
@@ -381,8 +395,8 @@ GitHub Actions:
 * **CI** (`.github/workflows/ci.yml`, every push and PR): `go mod tidy` check,
   golangci-lint, race tests with coverage on the go.mod and stable Go
   versions, and a GoReleaser snapshot build of all binaries and the container
-  image. PR titles must follow
-  [Conventional Commits](https://www.conventionalcommits.org/).
+  image. The RPMs are installed on Rocky Linux 10, on x86_64 and ARM. PR
+  titles must follow [Conventional Commits](https://www.conventionalcommits.org/).
 * **Security** (`.github/workflows/security.yml`, every push to `main`, every
   PR and weekly): govulncheck on the source and a Grype scan of the container
   image, which fails on high or critical vulnerabilities that have a fix. The
@@ -396,6 +410,12 @@ GitHub Actions:
   for Linux, macOS, Windows and FreeBSD (amd64/arm64), checksums and SBOMs,
   and pushes `ghcr.io/jvzantvoort/gogalaxy:{X.Y.Z,X.Y,latest}`.
   Pushing a `v*` tag by hand also produces a release.
+* **Merging**: squash a PR with one change. Merge a PR with several `feat:` or
+  `fix:` commits with a merge commit, and give it a `chore:` title: release-please
+  reads both the commits and the title, and would list the change twice.
+* **Signed RPMs**: packages are signed when the repository has the secret
+  `RPM_SIGNING_KEY`, an armored GPG private key, and `RPM_SIGNING_PASSPHRASE` if
+  the key has one. Without them the packages are not signed.
 * **Dependabot** keeps Go modules, actions and the base image current.
 
 Releases are built, and scanned by govulncheck, with the Go version of the
@@ -413,15 +433,16 @@ data/repositories/<repo>/<namespace>/<name>/versions/<version>.json
 data/repositories/.generation          (token that changes on every collection write)
 data/roles/<namespace>/<name>.json
 data/roles/.index/<id>                 (role ID -> namespace/name, rebuilt on demand)
-data/tasks/<id>.json
+data/tasks/<id>.json                   (import records, removed after 30 days)
 data/mirrors/{collection,role}/<namespace>.<name>.json
 data/artifacts/{collections,roles}/<file>.tar.gz
 data/backups/                          (backups and their schedule, unless backup.path is set)
 ```
 
 Writes are atomic (temporary file + rename), so reads take no lock; writes
-are serialised, also between the server and commands that run at the same time. Role download counts are buffered in
-memory and written every 10 seconds and on shutdown.
+are serialised, also between the server and commands that run at the same time.
+Download counts are buffered in memory and written every 10 seconds and on
+shutdown.
 
 `serve` keeps an in-memory index of collections (`storage.index`, on by
 default) for browsing, search and version lookups. Every collection write,

@@ -70,9 +70,18 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Prepare the RPM signing key, if there is one
+        env:
+          RPM_SIGNING_KEY: ${{ secrets.RPM_SIGNING_KEY }}
+        run: |
+          if [ -n "$RPM_SIGNING_KEY" ]; then
+            (umask 077; printf '%s\n' "$RPM_SIGNING_KEY" > "$RUNNER_TEMP/rpm-signing-key.asc")
+            echo "RPM_SIGNING_KEY_FILE=$RUNNER_TEMP/rpm-signing-key.asc" >> "$GITHUB_ENV"
+          fi
       - uses: goreleaser/goreleaser-action@v7
         with:
           version: "~> v2"
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NFPM_GOGALAXY_RPM_PASSPHRASE: ${{ secrets.RPM_SIGNING_PASSPHRASE }}

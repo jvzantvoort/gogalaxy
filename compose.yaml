@@ -1,9 +1,9 @@
-# gogalaxy with Docker Compose or podman-compose:
+# gogalaxy with podman-compose:
 #
-#   docker compose up -d
-#   docker compose exec gogalaxy gogalaxy setup   # first administrator
+#   podman-compose up -d
+#   podman-compose exec gogalaxy gogalaxy setup   # first administrator
 #
-# Upgrade: docker compose pull && docker compose up -d
+# Upgrade: podman-compose pull && podman-compose up -d
 
 services:
   gogalaxy:

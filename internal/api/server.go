@@ -52,6 +52,9 @@ func NewHandler(o Options) http.Handler {
 	})
 
 	r.Get("/", h.welcome)
+	if cfg.Auth.AnonymousRead {
+		r.Route("/browse", h.browseRoutes)
+	}
 	r.Get("/healthz", health)
 	r.Get(prefix+"/status/healthz", health)
 

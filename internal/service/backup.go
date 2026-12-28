@@ -294,7 +294,7 @@ func (s *Service) RunDueBackup(ctx context.Context) {
 	path, err := s.CreateBackup(ctx, BackupScheduled)
 	switch {
 	case ctx.Err() != nil:
-		s.setBackupStatus(ctx, time.Time{}, "interrupted") // due immediately
+		s.setBackupStatus(ctx, time.Time{}, jobStopped) // due immediately
 	case err != nil:
 		s.Log.Error("scheduled backup failed", "error", err)
 		s.setBackupStatus(ctx, time.Now().UTC(), err.Error())
