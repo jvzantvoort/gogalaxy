@@ -24,7 +24,7 @@ func (s *Store) generationPath() string { return filepath.Join(s.root, "reposito
 
 // bump records that collection data changed by writing a new random token.
 // It runs after every collection write, from any process, so readers in other
-// processes (the server's index) notice CLI changes. Callers hold s.mu.
+// processes (the server's index) notice CLI changes. Callers hold the lock.
 func (c collections) bump() {
 	b := make([]byte, 16)
 	_, _ = rand.Read(b)
@@ -93,9 +93,12 @@ func (c collections) GetCollection(_ context.Context, repo, namespace, name stri
 	return &col, nil
 }
 
-func (c collections) UpdateCollection(_ context.Context, repo string, col *model.Collection) error {
-	c.s.mu.Lock()
-	defer c.s.mu.Unlock()
+func (c collections) UpdateCollection(ctx context.Context, repo string, col *model.Collection) error {
+	_, unlock, err := c.s.Lock(ctx)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	defer c.bump()
 	p, err := c.s.path("repositories", repo, col.Namespace, col.Name, "collection.json")
 	if err != nil {
@@ -133,9 +136,12 @@ func (c collections) GetVersion(_ context.Context, repo, namespace, name, versio
 	return &cv, nil
 }
 
-func (c collections) CreateVersion(_ context.Context, repo string, cv *model.CollectionVersion) error {
-	c.s.mu.Lock()
-	defer c.s.mu.Unlock()
+func (c collections) CreateVersion(ctx context.Context, repo string, cv *model.CollectionVersion) error {
+	_, unlock, err := c.s.Lock(ctx)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	defer c.bump()
 	vp, err := c.s.path("repositories", repo, cv.Namespace, cv.Name, "versions", cv.Version+".json")
 	if err != nil {
@@ -160,9 +166,12 @@ func (c collections) CreateVersion(_ context.Context, repo string, cv *model.Col
 	return writeJSON(cp, &col)
 }
 
-func (c collections) DeleteVersion(_ context.Context, repo, namespace, name, version string) error {
-	c.s.mu.Lock()
-	defer c.s.mu.Unlock()
+func (c collections) DeleteVersion(ctx context.Context, repo, namespace, name, version string) error {
+	_, unlock, err := c.s.Lock(ctx)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	defer c.bump()
 	vp, err := c.s.path("repositories", repo, namespace, name, "versions", version+".json")
 	if err != nil {
@@ -241,9 +250,10 @@ func (r roles) GetByID(ctx context.Context, id int64) (*model.Role, error) {
 	}
 	for _, role := range all {
 		if role.ID == id {
-			r.s.mu.Lock()
-			_ = r.writeIndex(role)
-			r.s.mu.Unlock()
+			if _, unlock, err := r.s.Lock(ctx); err == nil {
+				_ = r.writeIndex(role)
+				unlock()
+			}
 			return role, nil
 		}
 	}
@@ -257,9 +267,12 @@ func (r roles) writeIndex(role *model.Role) error {
 	})
 }
 
-func (r roles) Save(_ context.Context, role *model.Role) error {
-	r.s.mu.Lock()
-	defer r.s.mu.Unlock()
+func (r roles) Save(ctx context.Context, role *model.Role) error {
+	_, unlock, err := r.s.Lock(ctx)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	p, err := r.s.path("roles", role.Namespace, role.Name+".json")
 	if err != nil {
 		return err
@@ -285,9 +298,12 @@ func (r roles) Save(_ context.Context, role *model.Role) error {
 	return r.writeIndex(role)
 }
 
-func (r roles) Delete(_ context.Context, namespace, name string) error {
-	r.s.mu.Lock()
-	defer r.s.mu.Unlock()
+func (r roles) Delete(ctx context.Context, namespace, name string) error {
+	_, unlock, err := r.s.Lock(ctx)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	p, err := r.s.path("roles", namespace, name+".json")
 	if err != nil {
 		return storage.ErrNotFound
@@ -306,9 +322,12 @@ func (r roles) Delete(_ context.Context, namespace, name string) error {
 	return nil
 }
 
-func (r roles) AddDownloads(_ context.Context, namespace, name string, n int64) error {
-	r.s.mu.Lock()
-	defer r.s.mu.Unlock()
+func (r roles) AddDownloads(ctx context.Context, namespace, name string, n int64) error {
+	_, unlock, err := r.s.Lock(ctx)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	role, err := r.getLocked(namespace, name)
 	if err != nil {
 		return err
@@ -332,9 +351,12 @@ func (t tasks) Get(_ context.Context, id string) (*model.Task, error) {
 	return &task, nil
 }
 
-func (t tasks) Save(_ context.Context, task *model.Task) error {
-	t.s.mu.Lock()
-	defer t.s.mu.Unlock()
+func (t tasks) Save(ctx context.Context, task *model.Task) error {
+	_, unlock, err := t.s.Lock(ctx)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	p, err := t.s.path("tasks", task.ID+".json")
 	if err != nil {
 		return err

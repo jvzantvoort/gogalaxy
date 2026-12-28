@@ -74,11 +74,13 @@ func (s *Store) Backup(ctx context.Context, w io.Writer) error {
 	return gz.Close()
 }
 
-// backupMetadata holds off writers in this process, so that the metadata is
-// a snapshot. Artifacts, which take much longer, do not need that.
+// backupMetadata holds off writers, so that the metadata is a snapshot. Artifacts, which take much longer, do not need that.
 func (s *Store) backupMetadata(ctx context.Context, tw *tar.Writer) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	ctx, unlock, err := s.Lock(ctx)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	for _, name := range backupOrder {
 		if name == "artifacts" {
 			continue
@@ -136,18 +138,11 @@ func backupFile(tw *tar.Writer, path, name string) error {
 // Restore implements storage.Backuper. The archive is unpacked and verified
 // next to the current data, which is only replaced after that.
 func (s *Store) Restore(ctx context.Context, r io.Reader, before func() error) error {
-	unlock, err := s.lock.exclusive()
+	release, err := s.lock.exclusive()
 	if err != nil {
 		return err
 	}
-	defer unlock()
-	s.mu.Lock()
-	locked := true
-	defer func() {
-		if locked {
-			s.mu.Unlock()
-		}
-	}()
+	defer release()
 
 	// Left behind when an earlier restore was killed.
 	stale, _ := filepath.Glob(filepath.Join(s.root, stagingPrefix+"*"))
@@ -178,13 +173,17 @@ func (s *Store) Restore(ctx context.Context, r io.Reader, before func() error) e
 		return err
 	}
 	if before != nil {
-		s.mu.Unlock() // before may call Backup; other processes are locked out
-		locked = false
 		if err := before(); err != nil {
 			return err
 		}
-		s.mu.Lock()
-		locked = true
+	}
+	ctx, unlock, err := s.Lock(ctx)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	if ctx.Err() != nil {
+		return ctx.Err()
 	}
 	if err := s.swap(fresh, old); err != nil {
 		return err

@@ -38,6 +38,14 @@ var serveCmd = &cobra.Command{
 			}
 		}
 
+		problems, err := a.svc.CheckIDs(cmd.Context(), true)
+		if err != nil {
+			a.log.Error("checking IDs", "error", err)
+		}
+		for _, p := range problems {
+			a.log.Warn("repaired data", "problem", p)
+		}
+
 		chain, err := auth.Build(a.cfg.Auth.Backends, a.store, a.cfg.Auth.Options)
 		if err != nil {
 			return err

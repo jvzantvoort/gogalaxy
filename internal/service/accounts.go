@@ -74,6 +74,11 @@ func (s *Service) ListUsers(ctx context.Context) ([]*model.User, error) {
 
 // UpdateUser applies fn to the user and stores the result.
 func (s *Service) UpdateUser(ctx context.Context, username string, fn func(*model.User) error) (*model.User, error) {
+	ctx, unlock, err := s.Store.Lock(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
 	u, err := s.GetUser(ctx, username)
 	if err != nil {
 		return nil, err
@@ -170,6 +175,11 @@ func (s *Service) ListNamespaces(ctx context.Context) ([]*model.Namespace, error
 
 // UpdateNamespace applies fn to the namespace and stores the result.
 func (s *Service) UpdateNamespace(ctx context.Context, name string, fn func(*model.Namespace) error) (*model.Namespace, error) {
+	ctx, unlock, err := s.Store.Lock(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
 	ns, err := s.GetNamespace(ctx, name)
 	if err != nil {
 		return nil, err
@@ -218,6 +228,11 @@ func (s *Service) RemoveNamespaceOwners(ctx context.Context, name string, userna
 
 // DeleteNamespace removes an empty namespace.
 func (s *Service) DeleteNamespace(ctx context.Context, name string) error {
+	ctx, unlock, err := s.Store.Lock(ctx)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	if _, err := s.GetNamespace(ctx, name); err != nil {
 		return err
 	}

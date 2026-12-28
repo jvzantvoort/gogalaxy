@@ -227,10 +227,15 @@ func (s *Service) saveBackupSchedule(b *BackupSchedule) error {
 
 // SetBackupSchedule creates or changes the schedule. An empty interval or a
 // zero keep leaves the current value, or the default (daily, 7 backups).
-func (s *Service) SetBackupSchedule(interval string, keep int) (*BackupSchedule, error) {
+func (s *Service) SetBackupSchedule(ctx context.Context, interval string, keep int) (*BackupSchedule, error) {
 	if _, err := s.backuper(); err != nil {
 		return nil, err
 	}
+	_, unlock, err := s.Store.Lock(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
 	b, err := s.GetBackupSchedule()
 	if err != nil {
 		return nil, err
@@ -254,8 +259,13 @@ func (s *Service) SetBackupSchedule(interval string, keep int) (*BackupSchedule,
 }
 
 // DeleteBackupSchedule stops scheduled backups; existing backups are kept.
-func (s *Service) DeleteBackupSchedule() error {
-	err := os.Remove(filepath.Join(s.BackupDir(), scheduleFile))
+func (s *Service) DeleteBackupSchedule(ctx context.Context) error {
+	_, unlock, err := s.Store.Lock(ctx)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	err = os.Remove(filepath.Join(s.BackupDir(), scheduleFile))
 	if errors.Is(err, fs.ErrNotExist) {
 		return newErr(KindNotFound, "no backups are scheduled")
 	}
@@ -279,25 +289,31 @@ func (s *Service) RunDueBackup(ctx context.Context) {
 	if b == nil || time.Now().Before(b.Due()) {
 		return
 	}
-	s.setBackupStatus(time.Now().UTC(), backupStopped)
+	s.setBackupStatus(ctx, time.Now().UTC(), backupStopped)
 	s.removeStaleTemp()
 	path, err := s.CreateBackup(ctx, BackupScheduled)
 	switch {
 	case ctx.Err() != nil:
-		s.setBackupStatus(time.Time{}, "interrupted") // due immediately
+		s.setBackupStatus(ctx, time.Time{}, "interrupted") // due immediately
 	case err != nil:
 		s.Log.Error("scheduled backup failed", "error", err)
-		s.setBackupStatus(time.Now().UTC(), err.Error())
+		s.setBackupStatus(ctx, time.Now().UTC(), err.Error())
 	default:
 		s.Log.Info("scheduled backup made", "file", path)
-		s.setBackupStatus(time.Now().UTC(), "")
+		s.setBackupStatus(ctx, time.Now().UTC(), "")
 		s.pruneBackups()
 	}
 }
 
 // setBackupStatus updates only the status: the settings may have been changed,
 // or the schedule removed, during the backup.
-func (s *Service) setBackupStatus(run time.Time, msg string) {
+func (s *Service) setBackupStatus(ctx context.Context, run time.Time, msg string) {
+	_, unlock, err := s.Store.Lock(context.WithoutCancel(ctx))
+	if err != nil {
+		s.Log.Error("updating the backup schedule", "error", err)
+		return
+	}
+	defer unlock()
 	b, err := s.GetBackupSchedule()
 	if err == nil && b == nil {
 		return
@@ -343,4 +359,14 @@ func (s *Service) removeStaleTemp() {
 			_ = os.Remove(filepath.Join(s.BackupDir(), e.Name()))
 		}
 	}
+}
+
+// CheckIDs describes the users, namespaces and roles that do not have a
+// unique ID, and gives them one with repair.
+func (s *Service) CheckIDs(ctx context.Context, repair bool) ([]string, error) {
+	c, ok := storage.AsIDChecker(s.Store)
+	if !ok {
+		return nil, nil
+	}
+	return c.CheckIDs(ctx, repair)
 }

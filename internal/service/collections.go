@@ -91,6 +91,11 @@ func (s *Service) PublishCollection(ctx context.Context, u *model.User, req Publ
 		return nil, newErr(KindInvalid, "The provided sha256 checksum does not match the uploaded file.")
 	}
 
+	ctx, unlock, err := s.Store.Lock(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
 	ns, created, err := s.namespaceForUpload(ctx, u, fn.Namespace)
 	if err != nil {
 		return nil, err
@@ -294,6 +299,11 @@ func (s *Service) SearchVersions(ctx context.Context, u *model.User, repos []str
 
 // SetDeprecated marks a collection as (not) deprecated.
 func (s *Service) SetDeprecated(ctx context.Context, u *model.User, repo, namespace, name string, deprecated bool) (*model.Collection, error) {
+	ctx, unlock, err := s.Store.Lock(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
 	c, err := s.GetCollection(ctx, u, repo, namespace, name)
 	if err != nil {
 		return nil, err
@@ -313,6 +323,11 @@ func (s *Service) SetDeprecated(ctx context.Context, u *model.User, repo, namesp
 // DeleteCollectionVersion removes a version from a repository. The artifact
 // is removed once no repository references it.
 func (s *Service) DeleteCollectionVersion(ctx context.Context, u *model.User, repo, namespace, name, version string) error {
+	ctx, unlock, err := s.Store.Lock(ctx)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	cv, err := s.GetVersion(ctx, u, repo, namespace, name, version)
 	if err != nil {
 		return err
@@ -344,6 +359,11 @@ func (s *Service) DeleteCollectionVersion(ctx context.Context, u *model.User, re
 
 // DeleteCollection removes all versions of a collection from a repository.
 func (s *Service) DeleteCollection(ctx context.Context, u *model.User, repo, namespace, name string) error {
+	ctx, unlock, err := s.Store.Lock(ctx)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	versions, err := s.ListVersions(ctx, u, repo, namespace, name)
 	if err != nil {
 		return err

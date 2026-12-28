@@ -44,7 +44,7 @@ also get a token with `curl -X POST -u alice:pw http://localhost:8000/api/galaxy
 | `collection import/list/delete/deprecate` | manage collections without going through the API |
 | `role import/list/delete` | manage roles; `role import` accepts an archive or a role directory |
 | `mirror collection/role/list/sync/remove` | mirror content from another Galaxy server |
-| `maintenance backup/list/schedule/restore` | create, schedule and restore backups |
+| `maintenance backup/list/schedule/restore/check` | create, schedule and restore backups, check the data |
 | `config show` | print the effective configuration |
 | `version` | print version, storage drivers and auth backends |
 
@@ -129,6 +129,11 @@ sudo systemctl start gogalaxy
 ```
 
 All data, including users and tokens, goes back to the time of the backup.
+
+`gogalaxy maintenance check` looks for users, namespaces and roles that share
+an ID, which versions up to 0.4.0 could cause when commands ran while the
+server was writing. The server repairs this at startup; `check --repair` does
+it by hand.
 
 ## Running as a service
 
@@ -289,7 +294,7 @@ data/backups/                          (backups and their schedule, unless backu
 ```
 
 Writes are atomic (temporary file + rename), so reads take no lock; writes
-are serialised within one process. Role download counts are buffered in
+are serialised, also between the server and commands that run at the same time. Role download counts are buffered in
 memory and written every 10 seconds and on shutdown.
 
 `serve` keeps an in-memory index of collections (`storage.index`, on by
