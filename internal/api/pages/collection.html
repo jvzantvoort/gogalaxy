@@ -14,6 +14,8 @@
 {{end}}{{with .Metadata.Homepage}}<dt>Homepage</dt><dd><a href="{{.}}" rel="nofollow noreferrer">{{.}}</a></dd>
 {{end}}{{with .Metadata.Issues}}<dt>Issues</dt><dd><a href="{{.}}" rel="nofollow noreferrer">{{.}}</a></dd>
 {{end}}</dl>
+{{end}}{{with .Contents}}<h2>Documentation</h2>
+<p><a href="{{$base}}/browse/collections/{{$repo}}/{{$.Data.Shown.Namespace}}/{{$.Data.Shown.Name}}/docs/?version={{$.Data.Shown.Version}}">Modules, plugins and roles</a>: {{.}}</p>
 {{end}}<h2>Versions</h2>
 <table>
 <thead><tr><th>Version</th><th>Published here</th></tr></thead>
@@ -22,4 +24,8 @@
 {{end}}</tbody>
 </table>
 <p>Downloads of all versions: {{.Collection.DownloadCount}}</p>
-{{end}}{{end}}
+{{if .Readme}}<h2>Readme</h2>
+<div class="readme">{{.Readme}}</div>
+{{else if .ReadmeText}}<h2>Readme</h2>
+<pre class="text">{{.ReadmeText}}</pre>
+{{end}}{{end}}{{end}}
