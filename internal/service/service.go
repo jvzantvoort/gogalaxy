@@ -61,6 +61,8 @@ type Service struct {
 	Policy auth.Authorizer
 	Log    *slog.Logger
 
+	docs docsCache
+
 	downloads struct {
 		mu       sync.Mutex
 		buffered bool
@@ -79,7 +81,7 @@ func New(cfg *config.Config, store storage.Store, policy auth.Authorizer, log *s
 	if log == nil {
 		log = slog.Default()
 	}
-	return &Service{Cfg: cfg, Store: store, Policy: policy, Log: log}
+	return &Service{Cfg: cfg, Store: store, Policy: policy, Log: log, docs: docsCache{loading: make(chan struct{}, 1)}}
 }
 
 // System is the pseudo user used by CLI commands; it bypasses authorization.

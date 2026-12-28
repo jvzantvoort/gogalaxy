@@ -83,6 +83,12 @@ Open `/browse/` on the server to search the collections and roles, and to see
 their versions and how to install them. The pages are read-only. They only exist
 while `auth.anonymous_read` is on, because they have no login.
 
+For every version of a collection they also show the readme and the
+documentation of its modules, other plugins and roles, like `ansible-doc` does.
+It is read from the archive when somebody opens the page; nothing in the
+collection is executed. Options that are described in another collection or in
+ansible-core are not shown, and the page then says so.
+
 ## Commands
 
 | Command | Purpose |
@@ -369,6 +375,7 @@ internal/auth           authenticator interface/registry (token, basic), policy,
 internal/galaxy         client for the Galaxy servers that are mirrored
 internal/service        business logic shared by API and CLI
 internal/importer       collection and role archive inspection
+internal/docs           documentation of modules, plugins and roles in a collection
 internal/api            router and web pages; v3 (collections), v1 (roles), ee (execution environment stubs), httpx helpers
 ```
 

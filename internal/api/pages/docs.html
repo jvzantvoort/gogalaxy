@@ -1,0 +1,15 @@
+{{define "content"}}{{with .Data}}{{$v := .}}<p><a href="{{.Collection}}">{{.Version.FQCN}} {{.Version.Version}}</a></p>
+<h1>{{$.Title}} {{.Version.Version}}</h1>
+<form action="{{.Action}}">
+<input type="hidden" name="version" value="{{.Version.Version}}">
+<input type="search" name="q" value="{{.Query}}" aria-label="Search"> <button>Search</button>
+</form>
+{{if .Query}}<p>Found: {{.Total}}. <a href="{{.Up}}">Show everything</a></p>
+{{else if not .Total}}<p>This collection has no modules, plugins or roles.</p>
+{{end}}{{range .Groups}}<h2>{{if eq .Type "module" "role"}}{{.Type}}s{{else}}{{.Type}} plugins{{end}}</h2>
+<table class="options">
+<tbody>
+{{range .Entries}}<tr><td><a href="{{$v.Link .Type .Name}}">{{.Name}}</a>{{if .Deprecated}} (deprecated){{end}}</td><td>{{$v.HTML .Short}}</td></tr>
+{{end}}</tbody>
+</table>
+{{end}}{{end}}{{end}}

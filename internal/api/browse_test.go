@@ -182,3 +182,45 @@ func TestCollectionDownloadCount(t *testing.T) {
 		})
 	}
 }
+
+func TestDocumentation(t *testing.T) {
+	e := newEnv(t, nil)
+	collection := func(version, short string) {
+		t.Helper()
+		data := testutil.TarGz(t, map[string]string{
+			"MANIFEST.json": `{"collection_info":{"namespace":"testns","name":"web","version":"` + version + `","authors":["a"],"readme":"README.md"}}`,
+			"README.md":     "# Read *me*\n<script>x</script>",
+			"plugins/modules/site.py": "DOCUMENTATION = '''\nshort_description: " + short + "\ndescription: See M(testns.web.page) and <script>.\n" +
+				"options:\n  name: {type: str, suboptions: {deep: {default: 7}}}\nextends_documentation_fragment: [files]\n'''\nRETURN = '''\nurl: {returned: always}\n'''",
+			"plugins/modules/page.py": "",
+		})
+		if code, body := e.publish("alice", "testns-web-"+version+".tar.gz", data); code != http.StatusAccepted {
+			t.Fatalf("publish: %d %v", code, body)
+		}
+	}
+	collection("1.0.0", "Old text")
+	collection("1.1.0", "New text")
+	const base = "/browse/collections/published/testns/web/"
+	pages := []string{
+		e.shows(base, 200, "2 modules", base+"docs/?version=1.1.0", "Read <em>me</em>"),
+		e.shows(base+"docs/", 200, "New text", base+"docs/module/site/?version=1.1.0"),
+		e.shows(base+"docs/?version=1.0.0", 200, "Old text"),
+		e.shows(base+"docs/module/site/", 200, "New text", "<code>7</code>", "Returned: always", "<code>files</code>",
+			`<a href="`+base+`docs/module/page/?version=1.1.0">testns.web.page</a>`),
+		e.shows(base+"docs/module/page/", 200, "no documentation"),
+	}
+	for _, p := range pages {
+		if strings.Contains(p, "<script") {
+			t.Errorf("not escaped:\n%s", p)
+		}
+	}
+	if body := e.shows(base+"docs/?q=NEW", 200, "Found: 1"); strings.Contains(body, "module/page") {
+		t.Error("search does not filter")
+	}
+	e.shows(base+"docs/module/nope/", 404, "There is no module nope")
+	e.shows(base+"docs/?version=9", 404)
+	_, info := e.get("", "/api/galaxy/v3/plugin/ansible/content/published/collections/index/testns/web/")
+	if info["download_count"] != float64(0) {
+		t.Errorf("reading documentation counts as a download: %v", info["download_count"])
+	}
+}

@@ -1,0 +1,46 @@
+{{define "options"}}{{$v := .View}}{{$values := .Values}}<table class="options">
+<thead><tr><th>{{if $values}}Value{{else}}Option{{end}}</th><th>Description</th></tr></thead>
+<tbody>
+{{range .Options}}<tr>
+<td><strong>{{.Name}}</strong>{{if .Required}} <small>required</small>{{end}}
+{{if .Type}}<br><small>{{.Type}}{{with .Elements}} of {{.}}{{end}}</small>{{end}}
+{{with .Aliases}}<br><small>also: {{join . ", "}}</small>{{end}}
+{{with .VersionAdded}}<br><small>added in {{.}}</small>{{end}}</td>
+<td>{{range .Description}}<p>{{$v.HTML .}}</p>{{end}}
+{{with .Returned}}<p>Returned: {{$v.HTML .}}</p>{{end}}
+{{with .Choices}}<p>Choices:</p><ul>{{range .}}<li><code>{{.Name}}</code>{{with .Text}}: {{$v.HTML .}}{{end}}</li>{{end}}</ul>{{end}}
+{{with .Default}}<p>Default: <code>{{.}}</code></p>{{end}}
+{{with .Sample}}<p>Example:</p><pre>{{.}}</pre>{{end}}
+{{with .Options}}{{template "options" $v.With . $values}}{{end}}</td>
+</tr>
+{{end}}</tbody>
+</table>
+{{end}}
+
+{{define "content"}}{{with .Data}}{{$v := .}}<p><a href="{{.Up}}">Documentation of {{.Version.FQCN}} {{.Version.Version}}</a></p>
+<h1>{{$.Title}}</h1>
+<p>{{.Type}} in {{.Version.FQCN}} {{.Version.Version}}{{with .VersionAdded}}, added in {{.}}{{end}}</p>
+{{with .Short}}<p><strong>{{$v.HTML .}}</strong></p>
+{{end}}{{with .Problem}}<p class="note">{{.}}</p>
+{{end}}{{with .Deprecated}}<div class="note"><strong>Deprecated</strong>{{range .}}<br>{{.Name}}: {{$v.HTML .Text}}{{end}}</div>
+{{end}}{{range .Description}}<p>{{$v.HTML .}}</p>
+{{end}}{{with .Requirements}}<h2>Requirements</h2>
+<ul>{{range .}}<li>{{$v.HTML .}}</li>{{end}}</ul>
+{{end}}{{with .Missing}}<p class="note">This list of options may be incomplete. More of them are described outside of this collection: {{range $i, $m := .}}{{if $i}}, {{end}}<code>{{$m}}</code>{{end}}. <code>ansible-doc</code> shows them all.</p>
+{{end}}{{with .Options}}<h2>Options</h2>
+{{template "options" $v.With . false}}
+{{end}}{{with .Attributes}}<h2>Attributes</h2>
+<table class="options">
+<tbody>
+{{range .}}<tr><td><strong>{{.Name}}</strong></td><td>{{with .Support}}<p>Support: {{.}}</p>{{end}}{{range .Description}}<p>{{$v.HTML .}}</p>{{end}}{{with .Details}}<p>{{$v.HTML .}}</p>{{end}}</td></tr>
+{{end}}</tbody>
+</table>
+{{end}}{{with .Notes}}<h2>Notes</h2>
+<ul>{{range .}}<li>{{$v.HTML .}}</li>{{end}}</ul>
+{{end}}{{with .SeeAlso}}<h2>See also</h2>
+<ul>{{range .}}<li>{{$v.HTML .}}</li>{{end}}</ul>
+{{end}}{{with .Examples}}<h2>Examples</h2>
+<pre>{{.}}</pre>
+{{end}}{{with .Return}}<h2>Returned values</h2>
+{{template "options" $v.With . true}}
+{{end}}{{end}}{{end}}
