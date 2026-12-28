@@ -12,7 +12,6 @@ import (
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 
-	"github.com/jvzantvoort/gogalaxy/internal/config"
 	"github.com/jvzantvoort/gogalaxy/internal/service"
 	"github.com/jvzantvoort/gogalaxy/internal/storage"
 )
@@ -29,7 +28,7 @@ directory "backups" in the storage directory.`,
 }
 
 func openMaintenance() (*app, error) {
-	cfg, err := config.Load(v)
+	cfg, err := loadConfig()
 	if err != nil {
 		return nil, err
 	}

@@ -40,4 +40,6 @@ fi
 systemctl daemon-reload
 systemctl try-restart gogalaxy.service
 
-echo "Installed. Review $config, then run: systemctl enable --now gogalaxy"
+echo "Installed. Review $config, then create the first administrator and start the service:"
+echo "  cd / && sudo -u gogalaxy /usr/local/bin/gogalaxy setup"
+echo "  sudo systemctl enable --now gogalaxy"

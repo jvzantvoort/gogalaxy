@@ -181,7 +181,7 @@ func SetDefaults(v *viper.Viper) {
 	v.SetDefault("api.reported_version", "")
 
 	v.SetDefault("storage.driver", "file")
-	v.SetDefault("storage.path", "./data")
+	v.SetDefault("storage.path", "") // required by the file driver
 	v.SetDefault("storage.index", true)
 
 	v.SetDefault("content.repositories", []string{"published"})
