@@ -9,13 +9,17 @@ package config
 import (
 	"errors"
 	"fmt"
+	"io/fs"
+	"net"
 	"net/netip"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/go-viper/mapstructure/v2"
 	"github.com/spf13/viper"
 )
 
@@ -32,6 +36,9 @@ type Config struct {
 	Mirror  MirrorConfig  `mapstructure:"mirror"`
 	Backup  BackupConfig  `mapstructure:"backup"`
 	Log     LogConfig     `mapstructure:"log"`
+
+	// Unknown lists settings that do not exist, such as misspelled ones.
+	Unknown []string `mapstructure:"-"`
 }
 
 // ServerConfig controls the HTTP listener.
@@ -226,6 +233,9 @@ func Init(v *viper.Viper, file string) error {
 	if err := v.ReadInConfig(); err != nil {
 		var notFound viper.ConfigFileNotFoundError
 		if file != "" || !errors.As(err, &notFound) {
+			if name := v.ConfigFileUsed(); name != "" && !errors.Is(err, fs.ErrNotExist) {
+				return fmt.Errorf("reading configuration %s: %w", name, err)
+			}
 			return fmt.Errorf("reading configuration: %w", err)
 		}
 	}
@@ -235,9 +245,12 @@ func Init(v *viper.Viper, file string) error {
 // Load decodes v into a validated Config.
 func Load(v *viper.Viper) (*Config, error) {
 	var c Config
-	if err := v.Unmarshal(&c); err != nil {
+	var meta mapstructure.Metadata
+	if err := v.Unmarshal(&c, func(d *mapstructure.DecoderConfig) { d.Metadata = &meta }); err != nil {
 		return nil, fmt.Errorf("decoding configuration: %w", err)
 	}
+	c.Unknown = meta.Unused
+	sort.Strings(c.Unknown)
 	c.normalize()
 	if err := c.Validate(); err != nil {
 		return nil, err
@@ -279,6 +292,9 @@ func (c *Config) Validate() error {
 		if !c.HasRepository(r) {
 			return fmt.Errorf("repository %q is not listed in content.repositories", r)
 		}
+	}
+	if _, _, err := net.SplitHostPort(c.Server.Listen); err != nil {
+		return fmt.Errorf("invalid server.listen %q, expected e.g. :8000 or 127.0.0.1:8000", c.Server.Listen)
 	}
 	if (c.Server.TLSCert == "") != (c.Server.TLSKey == "") {
 		return fmt.Errorf("server.tls_cert and server.tls_key must be set together")

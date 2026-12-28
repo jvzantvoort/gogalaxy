@@ -3,7 +3,6 @@ package cmd
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
 	"os/signal"
 	"syscall"
@@ -23,7 +22,7 @@ var serveCmd = &cobra.Command{
 	Short: "Run the galaxy API server",
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, _ []string) error {
-		a, err := openApp()
+		a, err := openServer()
 		if err != nil {
 			return err
 		}
@@ -95,7 +94,7 @@ var serveCmd = &cobra.Command{
 
 		select {
 		case err := <-errc:
-			return fmt.Errorf("server: %w", err)
+			return explainListen(err, srv.Addr)
 		case <-ctx.Done():
 		}
 		a.log.Info("shutting down")

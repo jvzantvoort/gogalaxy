@@ -269,8 +269,8 @@ Both create a `gogalaxy` system user and install:
 | `/var/lib/gogalaxy` | data |
 | `/usr/lib/systemd/system/gogalaxy.service` (RPM), `/etc/systemd/system/gogalaxy.service` (script) | unit |
 
-Run management commands as the `gogalaxy` user. Files created by root would
-not be readable by the service:
+Run management commands as the `gogalaxy` user. They refuse to run as root, as
+the service could not read files created by root:
 
 ```sh
 cd /

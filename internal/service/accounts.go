@@ -309,7 +309,7 @@ func (s *Service) namespaceForUpload(ctx context.Context, u *model.User, name st
 		return nil, false, err
 	}
 	if u == nil || !s.Policy.CanCreateNamespace(u) {
-		return nil, false, newErr(KindInvalid, "Namespace %q does not exist.", name)
+		return nil, false, newErr(KindInvalid, "Namespace %q does not exist. An administrator can create it (gogalaxy namespace create %s --owner <username>).", name, name)
 	}
 	var owners []string
 	if u != System {
