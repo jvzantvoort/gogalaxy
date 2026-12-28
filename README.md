@@ -299,3 +299,7 @@ index rebuilds the affected repository on the next request, so changes are
 visible immediately. If you modify the data directory by other means (such as
 rsync), restart the server. Running two servers on
 the same directory at once is not supported.
+
+## License
+
+[MIT](LICENSE)
