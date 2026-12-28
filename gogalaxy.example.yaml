@@ -60,6 +60,8 @@ mirror:
   interval: 1w  # e.g. 12h, 1d or 2w
   # Number of latest versions to import. Older ones are kept once imported.
   versions: 3
+  # Time between tests whether the sources work, shown on the start page.
+  test_interval: 15m
 
 # Backups made by "gogalaxy maintenance". The default is the directory
 # "backups" in storage.path; another disk is safer.

@@ -177,6 +177,9 @@ the configuration.
   mirrored version, the highest version of every dependency that is allowed;
   for roles the version that is asked for or else the latest. Dependencies are
   looked up again at every check. Roles at a Git URL are skipped.
+* The server tests every 15 minutes (`mirror.test_interval`) whether the sources
+  work. The start page shows the result, unless `auth.anonymous_read` is off, and
+  the log mentions changes.
 * The source is accessed without credentials. The proxy environment variables
   (`HTTPS_PROXY`, `NO_PROXY`) are honoured. Roles on galaxy.ansible.com are
   downloaded from github.com.

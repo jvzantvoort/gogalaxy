@@ -27,6 +27,21 @@ input, button { font: inherit; padding: .3rem .6rem }
 .options table td, .options table th { padding-left: .8rem }
 .options td > p:first-child { margin-top: 0 }
 h2::first-letter { text-transform: uppercase }
+/* Only the description gives way: the others are as wide as their longest word. */
+.list th, .list td { overflow-wrap: normal }
+.list td:last-child { width: 100%; overflow-wrap: anywhere }
+.clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden }
+@media (max-width: 48rem) {
+  .list thead { display: none }
+  .list tr { display: block; padding: .5rem 0; border-bottom: 1px solid #fff3 }
+  .list td { display: block; padding: 0; border: 0; overflow-wrap: anywhere }
+  .list td:empty { display: none }
+  .list td[data-label]::before { content: attr(data-label) ": "; opacity: .75 }
+}
+.sources { padding-left: 1.2rem }
+.sources li { margin-bottom: .5rem }
+.good { color: #8ee6a0 }
+.bad { color: #ffb74d }
 .note { padding: .5rem 1rem; border-left: 4px solid #ffb74d; background: #0006 }
 small { opacity: .85 }
 dt { font-weight: 600 }

@@ -61,7 +61,8 @@ type Service struct {
 	Policy auth.Authorizer
 	Log    *slog.Logger
 
-	docs docsCache
+	docs    docsCache
+	sources sourceTests
 
 	downloads struct {
 		mu       sync.Mutex

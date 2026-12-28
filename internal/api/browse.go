@@ -33,6 +33,7 @@ var pages = func() map[string]*template.Template {
 		out[name] = template.Must(template.New("layout.html").Funcs(template.FuncMap{
 			"date": func(t time.Time) string { return t.Format(time.DateOnly) },
 			"join": strings.Join,
+			"time": func(t time.Time) string { return t.Local().Format("2006-01-02 15:04 MST") },
 		}).ParseFS(pageFiles, "pages/layout.html", "pages/"+name+".html"))
 	}
 	return out
@@ -355,8 +356,16 @@ func (h *rootHandler) welcome(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cfg := h.svc.Cfg
+	var sources []service.SourceStatus
+	if cfg.Auth.AnonymousRead { // otherwise not everybody's business
+		var err error
+		if sources, err = h.svc.Sources(r.Context()); err != nil {
+			slog.Error("listing mirror sources", "error", err)
+		}
+	}
 	h.render(w, r, http.StatusOK, "welcome", "gogalaxy", struct {
 		URL       string
 		Anonymous bool
-	}{httpx.BaseURL(r, cfg) + cfg.API.Prefix + "/", cfg.Auth.AnonymousRead})
+		Sources   []service.SourceStatus
+	}{httpx.BaseURL(r, cfg) + cfg.API.Prefix + "/", cfg.Auth.AnonymousRead, sources})
 }

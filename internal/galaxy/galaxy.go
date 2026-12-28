@@ -23,7 +23,6 @@ var ErrNotFound = errors.New("not found on the source")
 const (
 	maxJSONSize = 64 << 20
 	maxPages    = 1000
-	attempts    = 3
 )
 
 // httpClient bounds the wait for a response separately from the total time,
@@ -53,6 +52,7 @@ type Client struct {
 	roots map[string]*url.URL
 	// retryDelay is the wait before the first retry; it doubles every time.
 	retryDelay time.Duration
+	attempts   int
 }
 
 // ParseSource validates a server URL. The scheme defaults to https.
@@ -81,7 +81,7 @@ func New(source string) (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Client{source: u, retryDelay: 2 * time.Second}, nil
+	return &Client{source: u, retryDelay: 2 * time.Second, attempts: 3}, nil
 }
 
 // root returns the root URL of an API version, looking it up like
@@ -113,10 +113,9 @@ func (c *Client) root(ctx context.Context, api string) (*url.URL, error) {
 		}
 		if c.roots == nil {
 			if firstErr != nil {
-				// %v: a wrong source must not look like missing content.
-				return nil, fmt.Errorf("no Galaxy API at %s: %v", c.source, firstErr) //nolint:errorlint // see above
+				return nil, &noAPIError{source: c.source, cause: firstErr}
 			}
-			return nil, fmt.Errorf("no Galaxy API at %s", c.source)
+			return nil, &noAPIError{source: c.source}
 		}
 	}
 	r := c.roots[api]
@@ -299,6 +298,7 @@ func (c *Client) getJSON(ctx context.Context, u *url.URL, out any) (*url.URL, er
 type statusError struct {
 	url    string
 	status string
+	code   int
 }
 
 func (e *statusError) Error() string { return fmt.Sprintf("%s: %s", e.url, e.status) }
@@ -308,7 +308,7 @@ func (c *Client) get(ctx context.Context, u *url.URL, accept string) (*http.Resp
 	delay := c.retryDelay
 	for try := 1; ; try++ {
 		resp, retry, err := c.getOnce(ctx, u, accept)
-		if err == nil || !retry || try == attempts {
+		if err == nil || !retry || try == c.attempts {
 			return resp, err
 		}
 		select {
@@ -341,5 +341,5 @@ func (c *Client) getOnce(ctx context.Context, u *url.URL, accept string) (resp *
 		return nil, false, ErrNotFound
 	}
 	retry = resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= http.StatusInternalServerError
-	return nil, retry, &statusError{url: u.Redacted(), status: resp.Status}
+	return nil, retry, &statusError{url: u.Redacted(), status: resp.Status, code: resp.StatusCode}
 }

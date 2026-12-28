@@ -61,6 +61,7 @@ func toYAML(c *config.Config) map[string]any {
 		"auth": map[string]any{"backends": c.Auth.Backends, "anonymous_read": c.Auth.AnonymousRead, "options": c.Auth.Options},
 		"mirror": map[string]any{
 			"source": c.Mirror.Source, "interval": c.Mirror.Interval, "versions": c.Mirror.Versions,
+			"test_interval": c.Mirror.TestInterval,
 		},
 		"backup": map[string]any{"path": c.Backup.Path},
 		"log":    map[string]any{"level": c.Log.Level, "format": c.Log.Format},

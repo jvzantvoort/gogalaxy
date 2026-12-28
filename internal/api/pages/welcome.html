@@ -8,4 +8,10 @@ url = {{.Data.URL}}
 token = &lt;token&gt;</pre>
 <p>{{if .Data.Anonymous}}Without a token you can install collections and roles, but not publish them; leave out the <code>token</code> line.{{else}}A token is required.{{end}}
 The administrator of this server can create a token for you.</p>
-{{end}}
+{{with .Data.Sources}}<h2>Mirror sources</h2>
+<p>This server copies collections and roles from:</p>
+<ul class="sources">
+{{range .}}<li><a href="{{.URL}}" rel="nofollow noreferrer">{{.URL}}</a><br>
+{{if .Tested.IsZero}}Not tested yet{{else if .Works}}<strong class="good">Works</strong> <small>(tested {{time .Tested}})</small>{{else}}<strong class="bad">Does not work</strong> since {{time .Since}}: {{.Reason}} <small>(tested {{time .Tested}})</small>{{end}}</li>
+{{end}}</ul>
+{{end}}{{end}}
