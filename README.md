@@ -85,7 +85,7 @@ curl -X POST -u alice:pw 'http://localhost:8000/api/galaxy/v3/auth/token/?name=l
 | `namespace create/list/add-owner/remove-owner/delete` | manage namespaces and their owners |
 | `collection import/list/delete/deprecate` | manage collections without going through the API |
 | `role import/list/delete` | manage roles; `role import` accepts an archive or a role directory |
-| `mirror collection/role/list/sync/remove` | mirror content from another Galaxy server |
+| `mirror collection/role/requirements/list/sync/remove` | mirror content from another Galaxy server |
 | `maintenance backup/list/schedule/restore/check` | create, schedule and restore backups, check the data |
 | `config show` | print the effective configuration |
 | `version` | print version, storage drivers and auth backends |
@@ -112,6 +112,7 @@ with any other server that speaks the Galaxy API:
 gogalaxy mirror collection netbox.netbox --with-dependencies
 gogalaxy mirror collection ansible.utils --interval 1d --versions 5
 gogalaxy mirror role geerlingguy.docker --source https://galaxy.example.com
+gogalaxy mirror requirements requirements.yml --with-dependencies
 gogalaxy mirror list
 gogalaxy mirror sync                       # check everything now
 gogalaxy mirror remove collection netbox.netbox
@@ -123,6 +124,11 @@ versions. Repeat the command with other flags to change a mirror. The defaults
 (source, interval and the last 3 versions) are set in the `mirror` section of
 the configuration.
 
+* `mirror requirements` adds a mirror for every collection and role in the file.
+  Entries with a version (range) follow the highest version in that range, others
+  the latest versions. Existing mirrors are extended, never reduced: to forget a
+  range, remove the mirror and add it again. Git repositories, URLs and files
+  are skipped.
 * Pre-releases are only mirrored when there are no stable versions.
 * Versions are never removed, neither when they drop out of the last 3 nor by
   `mirror remove`. Use `collection delete` or `role delete`.

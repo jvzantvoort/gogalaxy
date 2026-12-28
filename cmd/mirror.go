@@ -43,19 +43,7 @@ func newMirrorSetCmd(kind string) *cobra.Command {
 				in.Dependencies = &deps
 			}
 			return eachMirror(args, func(a *app, ns, name string) error {
-				m, created, err := a.svc.SetMirror(cmd.Context(), kind, ns, name, in)
-				if err != nil {
-					return err
-				}
-				err = syncMirror(cmd, a, m)
-				if created && service.KindOf(err) == service.KindNotFound {
-					// Most likely a typing error: do not keep checking for it.
-					return errors.Join(err, a.svc.DeleteMirror(cmd.Context(), kind, ns, name))
-				}
-				if err != nil {
-					return fmt.Errorf("%w\nThe mirror is registered; the server will try again", err)
-				}
-				return nil
+				return addMirror(cmd, a, kind, ns, name, in)
 			})
 		},
 	}
@@ -68,6 +56,94 @@ func newMirrorSetCmd(kind string) *cobra.Command {
 		repoFlag(cmd, &in.Repository)
 	}
 	return cmd
+}
+
+// addMirror creates or changes a mirror and checks it.
+func addMirror(cmd *cobra.Command, a *app, kind, ns, name string, in service.MirrorSettings) error {
+	m, created, err := a.svc.SetMirror(cmd.Context(), kind, ns, name, in)
+	if err != nil {
+		return err
+	}
+	err = syncMirror(cmd, a, m)
+	if created && service.KindOf(err) == service.KindNotFound {
+		// Most likely a typing error: do not keep checking for it.
+		return errors.Join(err, a.svc.DeleteMirror(cmd.Context(), kind, ns, name))
+	}
+	if err != nil {
+		return fmt.Errorf("%w\nThe mirror is registered; the server will try again", err)
+	}
+	return nil
+}
+
+func newMirrorRequirementsCmd() *cobra.Command {
+	var in service.MirrorSettings
+	var deps bool
+	cmd := &cobra.Command{
+		Use:   "requirements <requirements.yml>",
+		Short: "Mirror the collections and roles in a requirements.yml",
+		Long: `Mirror the collections and roles in a requirements.yml of ansible-galaxy.
+
+For an entry with a version (range), the highest version in the range is
+mirrored, also when newer ones appear. For other entries that is the latest
+versions, as with "mirror collection" and "mirror role". Mirrors that exist
+already are extended, never reduced. Git repositories, URLs and files are skipped.`,
+		Example: "  gogalaxy mirror requirements requirements.yml --with-dependencies",
+		Args:    cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			data, err := os.ReadFile(args[0])
+			if err != nil {
+				return err
+			}
+			reqs, skipped, err := service.ParseRequirements(data)
+			if err != nil {
+				return err
+			}
+			if cmd.Flags().Changed("with-dependencies") {
+				in.Dependencies = &deps
+			}
+			a, err := openApp()
+			if err != nil {
+				return err
+			}
+			defer a.Close()
+			failed := 0
+			for _, r := range reqs {
+				if cmd.Context().Err() != nil {
+					return cmd.Context().Err()
+				}
+				set := in
+				set.Range = r.Version
+				if r.Source != "" {
+					set.Source = r.Source
+				}
+				if err := addMirror(cmd, a, r.Kind, r.Namespace, r.Name, set); err != nil {
+					fmt.Fprintf(os.Stderr, "%s %s.%s: %v\n", r.Kind, r.Namespace, r.Name, err)
+					failed++
+				}
+			}
+			for _, s := range skipped {
+				fmt.Printf("%s: skipped, it is not on a Galaxy server\n", s)
+			}
+			if failed > 0 {
+				return fmt.Errorf("%d of %d failed", failed, len(reqs))
+			}
+			return nil
+		},
+	}
+	f := cmd.Flags()
+	f.StringVar(&in.Source, "source", "", "URL of the Galaxy server for entries without a source (default: mirror.source, https://galaxy.ansible.com)")
+	f.StringVar(&in.Interval, "interval", "", "time between checks, e.g. 12h, 1d or 2w (default: mirror.interval, 1w)")
+	f.BoolVar(&deps, "with-dependencies", false, "also mirror what the collections and roles depend on")
+	return cmd
+}
+
+// mirrorVersions describes which versions m follows.
+func mirrorVersions(m, effective *model.Mirror) string {
+	var out []string
+	if !m.RangesOnly {
+		out = append(out, fmt.Sprintf("latest %d", effective.Versions))
+	}
+	return strings.Join(append(out, m.Ranges...), " and ")
 }
 
 // eachMirror runs fn for every namespace.name in args.
@@ -139,8 +215,8 @@ func newMirrorListCmd() *cobra.Command {
 				if m.LastError != "" {
 					status = strings.ReplaceAll(m.LastError, "\n", "; ")
 				}
-				fmt.Fprintf(tw, "%s\t%s.%s\t%s\t%d\t%s\t%s\t%s\t%s\t%s\n", m.Kind, m.Namespace, m.Name, e.Source,
-					e.Versions, deps, e.Interval, last, a.svc.MirrorDue(m).Local().Format(time.DateTime), status)
+				fmt.Fprintf(tw, "%s\t%s.%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", m.Kind, m.Namespace, m.Name, e.Source,
+					mirrorVersions(m, e), deps, e.Interval, last, a.svc.MirrorDue(m).Local().Format(time.DateTime), status)
 			}
 			return tw.Flush()
 		},
@@ -201,7 +277,7 @@ func newMirrorRemoveCmd() *cobra.Command {
 }
 
 func init() {
-	mirrorCmd.AddCommand(newMirrorSetCmd(model.MirrorCollection), newMirrorSetCmd(model.MirrorRole),
+	mirrorCmd.AddCommand(newMirrorSetCmd(model.MirrorCollection), newMirrorSetCmd(model.MirrorRole), newMirrorRequirementsCmd(),
 		newMirrorListCmd(), newMirrorSyncCmd(), newMirrorRemoveCmd())
 	rootCmd.AddCommand(mirrorCmd)
 }

@@ -172,6 +172,11 @@ type Mirror struct {
 	Interval   string `json:"interval,omitempty"`
 	Versions   int    `json:"versions,omitempty"`
 	Repository string `json:"repository,omitempty"`
+	// Ranges asks for the highest version in each version range (of a role:
+	// for each version), in addition to the latest versions.
+	Ranges []string `json:"ranges,omitempty"`
+	// RangesOnly leaves out the latest versions.
+	RangesOnly bool `json:"ranges_only,omitempty"`
 	// Dependencies also mirrors what the content depends on.
 	Dependencies bool `json:"dependencies,omitempty"`
 

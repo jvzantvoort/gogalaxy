@@ -30,6 +30,9 @@ type MirrorSettings struct {
 	Interval   string
 	Versions   int
 	Repository string
+	// Range adds a version range (of a role: a version). A new mirror then
+	// follows only that; without a range a mirror follows the latest versions.
+	Range string
 	// Dependencies also mirrors the dependencies, from the same source.
 	Dependencies *bool
 }
@@ -96,6 +99,23 @@ func (s *Service) SetMirror(ctx context.Context, kind, namespace, name string, i
 			return nil, false, err
 		}
 		m.Repository = in.Repository
+	}
+	if in.Range == "" {
+		m.RangesOnly = false
+	} else {
+		if kind == model.MirrorCollection {
+			if _, err := semver.Highest(nil, in.Range); err != nil {
+				return nil, false, newErr(KindInvalid, "%s", err)
+			}
+		} else if !roleVersionRe.MatchString(in.Range) {
+			return nil, false, newErr(KindInvalid, "invalid role version %q", in.Range)
+		}
+		if created {
+			m.RangesOnly = true
+		}
+		if !slices.Contains(m.Ranges, in.Range) {
+			m.Ranges = append(m.Ranges, in.Range)
+		}
 	}
 	if in.Dependencies != nil {
 		m.Dependencies = *in.Dependencies
@@ -222,9 +242,10 @@ func (s *Service) syncCollection(ctx context.Context, c *galaxy.Client, m *model
 	if err != nil {
 		return err
 	}
-	err = importVersions(ctx, latestVersions(all, m.Versions), res, func(v string) (bool, error) {
+	versions, missing := selectVersions(m, all)
+	err = errors.Join(missing, importVersions(ctx, versions, res, func(v string) (bool, error) {
 		return s.mirrorCollectionVersion(ctx, c, m.Repository, m.Namespace, m.Name, v)
-	})
+	}))
 	if m.Dependencies && ctx.Err() == nil {
 		err = errors.Join(err, s.syncCollectionDependencies(ctx, c, m, slices.Concat(res.Added, res.Present), res))
 	}
@@ -271,9 +292,10 @@ func (s *Service) syncRole(ctx context.Context, c *galaxy.Client, m *model.Mirro
 		return newErr(KindInvalid, "role %s.%s has no versions on %s", m.Namespace, m.Name, m.Source)
 	}
 	urls, names := roleVersions(remote)
-	err = importVersions(ctx, latestVersions(names, m.Versions), res, func(v string) (bool, error) {
+	versions, missing := selectVersions(m, names)
+	err = errors.Join(missing, importVersions(ctx, versions, res, func(v string) (bool, error) {
 		return s.mirrorRoleVersion(ctx, c, m.Namespace, m.Name, v, remote, urls[v])
-	})
+	}))
 	if m.Dependencies && ctx.Err() == nil && len(res.Added)+len(res.Present) > 0 {
 		err = errors.Join(err, s.syncRoleDependencies(ctx, c, m, res))
 	}
@@ -331,6 +353,35 @@ func importVersions(ctx context.Context, versions []string, res *MirrorResult, i
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// selectVersions returns the versions that m asks for, lowest first, and an
+// error for the ranges without any.
+func selectVersions(m *model.Mirror, all []string) ([]string, error) {
+	var out []string
+	if !m.RangesOnly {
+		out = latestVersions(all, m.Versions)
+	}
+	var errs []error
+	for _, r := range m.Ranges {
+		var v string
+		var err error
+		if m.Kind == model.MirrorCollection {
+			v, err = semver.Highest(all, r)
+		} else if slices.Contains(all, r) {
+			v = r
+		}
+		if err == nil && v == "" {
+			err = newErr(KindInvalid, "there is no version %s of %s.%s on %s", r, m.Namespace, m.Name, m.Source)
+		}
+		if err != nil {
+			errs = append(errs, err)
+		} else {
+			out = append(out, v)
+		}
+	}
+	semver.Sort(out)
+	return slices.Compact(out), errors.Join(errs...)
 }
 
 // latestVersions returns the n highest versions, lowest first. Pre-releases
