@@ -39,6 +39,58 @@ archives:
       - LICENSE*
       - CHANGELOG*
 
+# RPM for RHEL 10 / Rocky Linux 10 and other systemd distributions.
+nfpms:
+  - id: gogalaxy
+    ids: [gogalaxy]
+    formats: [rpm]
+    file_name_template: "{{ .ConventionalFileName }}"
+    vendor: gogalaxy
+    homepage: https://github.com/jvzantvoort/gogalaxy
+    maintainer: gogalaxy maintainers <https://github.com/jvzantvoort/gogalaxy>
+    description: |-
+      Single binary Ansible Galaxy server
+      Serves Ansible collections and roles to ansible-galaxy, using plain
+      files for storage.
+    license: MIT
+    dependencies:
+      - systemd
+    contents:
+      - src: packaging/systemd/gogalaxy.service
+        dst: /usr/lib/systemd/system/gogalaxy.service
+        file_info: {mode: 0644}
+      - src: packaging/systemd/gogalaxy.sysusers
+        dst: /usr/lib/sysusers.d/gogalaxy.conf
+        file_info: {mode: 0644}
+      - dst: /etc/gogalaxy
+        type: dir
+        file_info: {mode: 0755}
+      # May hold server.secret_key, so it is not world readable.
+      - src: gogalaxy.example.yaml
+        dst: /etc/gogalaxy/gogalaxy.yaml
+        type: config|noreplace
+        file_info: {mode: 0640, owner: root, group: gogalaxy}
+      - dst: /var/lib/gogalaxy
+        type: dir
+        file_info: {mode: 0750, owner: gogalaxy, group: gogalaxy}
+      - src: README.md
+        dst: /usr/share/doc/gogalaxy/README.md
+        type: doc
+        file_info: {mode: 0644}
+      - src: gogalaxy.example.yaml
+        dst: /usr/share/doc/gogalaxy/gogalaxy.example.yaml
+        type: doc
+        file_info: {mode: 0644}
+      - src: LICENSE
+        dst: /usr/share/licenses/gogalaxy/LICENSE
+        type: license
+        file_info: {mode: 0644}
+    scripts:
+      preinstall: packaging/rpm/preinstall.sh
+      postinstall: packaging/rpm/postinstall.sh
+      preremove: packaging/rpm/preremove.sh
+      postremove: packaging/rpm/postremove.sh
+
 checksum:
   name_template: checksums.txt
   algorithm: sha256

@@ -78,12 +78,21 @@ jobs:
         with:
           version: "~> v2"
           args: release --snapshot --clean
+      - name: Install the RPM on Rocky Linux 10
+        run: |
+          docker run --rm -v "$PWD/dist:/dist:ro" quay.io/rockylinux/rockylinux:10 sh -euxc '
+            dnf -y install /dist/gogalaxy-*.x86_64.rpm
+            rpm -V gogalaxy
+            setpriv --reuid=gogalaxy --regid=gogalaxy --clear-groups gogalaxy setup
+            dnf -y remove gogalaxy
+            test -e /var/lib/gogalaxy/users/admin.json'
       - uses: actions/upload-artifact@v7
         with:
           name: snapshot
           path: |
             dist/*.tar.gz
             dist/*.zip
+            dist/*.rpm
             dist/checksums.txt
           retention-days: 7
 
