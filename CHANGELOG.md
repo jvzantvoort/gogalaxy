@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.5.0](https://github.com/jvzantvoort/gogalaxy/compare/v0.4.1...v0.5.0) (2026-12-28)
+
+
+### Features
+
+* add a setup command and stop creating ./data ([fc2ca47](https://github.com/jvzantvoort/gogalaxy/commit/fc2ca4769c202393786b48c31c6f35f544a7dc47))
+* add a setup command and stop creating ./data ([7091a84](https://github.com/jvzantvoort/gogalaxy/commit/7091a843c586a6d22ea9993fa56f713a554edb48))
+* explain common mistakes and what to do about them ([22a5fbf](https://github.com/jvzantvoort/gogalaxy/commit/22a5fbfeb2ca8e8e1a812cdabe4c3ce34089f4b1))
+* explain common mistakes and what to do about them ([a5feb1f](https://github.com/jvzantvoort/gogalaxy/commit/a5feb1f1a6a65da1c72991f5920d73139881fb1e))
+* limit failed logins and hide usernames from anonymous visitors ([6c497a6](https://github.com/jvzantvoort/gogalaxy/commit/6c497a6a4c23156227f417e794fa575f7fe89195))
+* limit failed logins and hide usernames from anonymous visitors ([4ea28c2](https://github.com/jvzantvoort/gogalaxy/commit/4ea28c25bbe9267e8f2094f85ebe790550dc2cf8))
+* provide an RPM for RHEL 10 and Rocky Linux 10 ([f336e60](https://github.com/jvzantvoort/gogalaxy/commit/f336e605bcb89aec7149b27b11e16a3d0e170cfb))
+* provide an RPM for RHEL 10 and Rocky Linux 10 ([92ae9d7](https://github.com/jvzantvoort/gogalaxy/commit/92ae9d77aae861e54c155d464d17462119c86391))
+* several named API tokens per user ([1321af1](https://github.com/jvzantvoort/gogalaxy/commit/1321af1e900c8647c09bfaf317da87d7a082c331))
+
 ## [0.4.1](https://github.com/jvzantvoort/gogalaxy/compare/v0.4.0...v0.4.1) (2026-12-28)
 
 
