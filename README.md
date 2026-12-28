@@ -55,6 +55,57 @@ See [`gogalaxy.example.yaml`](gogalaxy.example.yaml). Values come from flags,
 then `GOGALAXY_*` environment variables (`storage.path` →
 `GOGALAXY_STORAGE_PATH`), then the configuration file, then defaults.
 
+## Running as a service
+
+For RHEL 10 / Rocky Linux 10 (and other systemd distributions). From a source
+checkout:
+
+```sh
+make build
+sudo make install-service
+sudo systemctl enable --now gogalaxy      # start now and at every boot
+```
+
+From an unpacked Linux release archive, run `sudo ./packaging/systemd/install.sh`
+instead of the two `make` commands. Repeat the installation to upgrade; a
+running service is restarted and the configuration is left alone.
+
+This creates a `gogalaxy` system user and installs:
+
+| Path | Purpose |
+|---|---|
+| `/usr/local/bin/gogalaxy` | binary |
+| `/etc/gogalaxy/gogalaxy.yaml` | configuration; restart the service after changes |
+| `/var/lib/gogalaxy` | data |
+| `/etc/systemd/system/gogalaxy.service` | unit |
+
+Run management commands as the `gogalaxy` user. Files created by root would
+not be readable by the service:
+
+```sh
+cd /
+sudo -u gogalaxy /usr/local/bin/gogalaxy user add admin --superuser
+```
+
+Open the firewall and follow the log:
+
+```sh
+sudo firewall-cmd --permanent --add-port=8000/tcp && sudo firewall-cmd --reload
+journalctl -u gogalaxy -f
+```
+
+The service has no privileges to listen on ports below 1024. To use e.g.
+`:443`, run `sudo systemctl edit gogalaxy`, add the following and restart:
+
+```ini
+[Service]
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+```
+
+The unit cannot see `/home`, so keep TLS certificates and keys elsewhere, readable
+by the `gogalaxy` group (for example in `/etc/gogalaxy`).
+
 ## Permissions
 
 * Superusers may do anything.
