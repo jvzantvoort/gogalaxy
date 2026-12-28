@@ -69,6 +69,9 @@ var serveCmd = &cobra.Command{
 		// Deferred before Shutdown runs, so it flushes once requests have drained.
 		defer a.svc.StartDownloadCounter(10 * time.Second)()
 
+		// Also picks up mirrors added by CLI commands while running.
+		defer a.svc.StartMirroring(time.Minute)()
+
 		errc := make(chan error, 1)
 		go func() {
 			a.log.Info("starting gogalaxy", "version", version.Version, "listen", srv.Addr,

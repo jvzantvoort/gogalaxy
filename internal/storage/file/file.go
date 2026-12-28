@@ -10,6 +10,7 @@
 //	<path>/roles/<namespace>/<name>.json
 //	<path>/roles/.index/<id>                  (role ID -> "<namespace>/<name>")
 //	<path>/tasks/<id>.json
+//	<path>/mirrors/<kind>/<namespace>.<name>.json
 //	<path>/artifacts/<kind>/<filename>
 //	<path>/sequences.json
 //
@@ -73,6 +74,7 @@ func (s *Store) Namespaces() storage.NamespaceStore   { return namespaces{s} }
 func (s *Store) Collections() storage.CollectionStore { return collections{s} }
 func (s *Store) Roles() storage.RoleStore             { return roles{s} }
 func (s *Store) Tasks() storage.TaskStore             { return tasks{s} }
+func (s *Store) Mirrors() storage.MirrorStore         { return mirrors{s} }
 func (s *Store) Artifacts() storage.ArtifactStore     { return artifacts{s} }
 func (s *Store) Close() error                         { return nil }
 
