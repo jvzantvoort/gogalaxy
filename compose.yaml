@@ -1,0 +1,32 @@
+# gogalaxy with Docker Compose or podman-compose:
+#
+#   docker compose up -d
+#   docker compose exec gogalaxy gogalaxy setup   # first administrator
+#
+# Upgrade: docker compose pull && docker compose up -d
+
+services:
+  gogalaxy:
+    image: ghcr.io/jvzantvoort/gogalaxy:latest
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      - data:/data
+    # Every setting of gogalaxy.example.yaml can be set here, for example
+    # auth.anonymous_read as GOGALAXY_AUTH_ANONYMOUS_READ.
+    environment:
+      # The URL that clients use, e.g. https://galaxy.example.com. When empty
+      # it is derived from the request.
+      GOGALAXY_SERVER_PUBLIC_URL: ""
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8000/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  data:
