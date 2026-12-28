@@ -51,7 +51,13 @@ func TestStatusCommand(t *testing.T) {
 		Problems []string
 		Users    *int
 	}
-	if err := json.Unmarshal([]byte(c.ok("status", "--json")), &doc); err != nil || !doc.Running || doc.Problems == nil || doc.Users == nil {
+	cmd := exec.Command(os.Args[0], "status", "--json") //nolint:gosec // the test binary
+	cmd.Dir, cmd.Env = srv.Dir, srv.Env
+	raw, err := cmd.Output() // without stderr, which has a warning when coverage is measured
+	if err != nil {
+		t.Fatalf("%v\n%s", err, raw)
+	}
+	if err := json.Unmarshal(raw, &doc); err != nil || !doc.Running || doc.Problems == nil || doc.Users == nil {
 		t.Errorf("JSON: %+v, %v", doc, err)
 	}
 
