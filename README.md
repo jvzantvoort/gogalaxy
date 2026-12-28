@@ -11,22 +11,33 @@ no execution environments are available.
 
 ## Quick start
 
+Choose one:
+
+* **RHEL 10 / Rocky Linux 10**: install the RPM, see
+  [Running as a service](#running-as-a-service).
+* **Docker or Podman**: see [Running in a container](#running-in-a-container).
+* **Anything else** (Linux, macOS, Windows, FreeBSD): unpack the archive for your
+  system from the [latest release](https://github.com/jvzantvoort/gogalaxy/releases/latest)
+  and run in that directory:
+
 ```sh
-make build
 ./gogalaxy setup                                 # asks for an admin password
 ./gogalaxy serve                                 # listens on :8000
 ```
 
-`setup` creates `~/.config/gogalaxy/gogalaxy.yaml` and an administrator, and
-prints the `ansible.cfg` for clients, with a token. The data goes to
-`~/.local/share/gogalaxy`; see `gogalaxy setup --help` to change that. It never
-changes an existing configuration or administrator.
+`setup` creates a configuration file and an administrator, and prints the
+`ansible.cfg` for clients, with a token. It never changes an existing
+configuration or administrator. Run by a normal user it creates
+`~/.config/gogalaxy/gogalaxy.yaml` (elsewhere on macOS and Windows) and keeps the
+data in `~/.local/share/gogalaxy`; see `gogalaxy setup --help` to change that.
+
+To build from source, run `make build` (needs Go 1.26).
 
 Add other users and their namespaces:
 
 ```sh
-./gogalaxy user add alice --token                # prints an API token
-./gogalaxy namespace create my_ns --owner alice
+gogalaxy user add alice --token                # prints an API token
+gogalaxy namespace create my_ns --owner alice
 ```
 
 Client configuration (`ansible.cfg`):
@@ -159,7 +170,7 @@ can restore to undo it. This needs free space for both.
 ```sh
 cd /
 sudo systemctl stop gogalaxy
-sudo -u gogalaxy /usr/local/bin/gogalaxy maintenance restore gogalaxy-20260101T020000Z-scheduled.tar.gz
+sudo -u gogalaxy gogalaxy maintenance restore gogalaxy-20260101T020000Z-scheduled.tar.gz
 sudo systemctl start gogalaxy
 ```
 
@@ -169,6 +180,40 @@ All data, including users and tokens, goes back to the time of the backup.
 an ID, which versions up to 0.4.0 could cause when commands ran while the
 server was writing. The server repairs this at startup; `check --repair` does
 it by hand.
+
+## Running in a container
+
+With Docker Compose or podman-compose:
+
+```sh
+curl -LO https://raw.githubusercontent.com/jvzantvoort/gogalaxy/main/compose.yaml
+docker compose up -d
+docker compose exec gogalaxy gogalaxy setup      # first administrator
+```
+
+Or without Compose; with Podman, replace `docker` by `podman`:
+
+```sh
+docker run -d --name gogalaxy -p 8000:8000 -v gogalaxy-data:/data ghcr.io/jvzantvoort/gogalaxy
+docker exec -it gogalaxy gogalaxy setup
+```
+
+The data is in the volume and stays there when the container is replaced, for
+example to upgrade with `docker compose pull && docker compose up -d`. Settings
+are environment variables, see [Configuration](#configuration). Run other
+commands in the same way as `setup`.
+
+[Backups](#backups) are made in the volume. Copy them elsewhere, and restore one
+while the server is stopped:
+
+```sh
+docker compose exec gogalaxy gogalaxy maintenance backup
+docker compose cp gogalaxy:/data/backups .
+
+docker compose stop
+docker compose run --rm gogalaxy maintenance restore <name>
+docker compose start
+```
 
 ## Running as a service
 
@@ -346,13 +391,6 @@ GitHub Actions:
 Releases are built, and scanned by govulncheck, with the Go version of the
 `toolchain` line in `go.mod`. When the scan reports standard library
 vulnerabilities, update it: `go get toolchain@go1.x.y`.
-
-Container usage:
-
-```sh
-docker run -d --name gogalaxy -p 8000:8000 -v gogalaxy-data:/data ghcr.io/jvzantvoort/gogalaxy
-docker exec -it gogalaxy gogalaxy setup
-```
 
 ## Storage layout
 
