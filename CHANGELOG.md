@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/jvzantvoort/gogalaxy/compare/v0.6.0...v0.7.0) (2026-12-28)
+
+
+### Features
+
+* add a background image and icons to the web pages ([#29](https://github.com/jvzantvoort/gogalaxy/issues/29)) ([a1027ad](https://github.com/jvzantvoort/gogalaxy/commit/a1027ad0f97eddecd4227e041b4d847bad6b91ec))
+
 ## [0.6.0](https://github.com/jvzantvoort/gogalaxy/compare/v0.5.0...v0.6.0) (2026-12-28)
 
 
