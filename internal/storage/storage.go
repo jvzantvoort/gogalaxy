@@ -94,6 +94,9 @@ type CollectionStore interface {
 	CreateVersion(ctx context.Context, repo string, cv *model.CollectionVersion) error
 	// DeleteVersion removes a version and the collection once it has no versions left.
 	DeleteVersion(ctx context.Context, repo, namespace, name, version string) error
+	// AddDownloads adds n to the download counter of the collection. It does
+	// not count as a change for ChangeTracker.
+	AddDownloads(ctx context.Context, repo, namespace, name string, n int64) error
 }
 
 // RoleStore persists legacy roles.

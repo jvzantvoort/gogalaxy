@@ -64,7 +64,7 @@ type Service struct {
 	downloads struct {
 		mu       sync.Mutex
 		buffered bool
-		pending  map[[2]string]int64
+		pending  map[downloadKey]int64
 	}
 }
 

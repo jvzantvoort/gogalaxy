@@ -11,6 +11,7 @@ import (
 
 	"github.com/jvzantvoort/gogalaxy/internal/api/httpx"
 	"github.com/jvzantvoort/gogalaxy/internal/auth"
+	"github.com/jvzantvoort/gogalaxy/internal/importer"
 	"github.com/jvzantvoort/gogalaxy/internal/model"
 	"github.com/jvzantvoort/gogalaxy/internal/service"
 	"github.com/jvzantvoort/gogalaxy/internal/storage"
@@ -237,6 +238,11 @@ func (a *API) download(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer blob.Close()
+	if r.Method == http.MethodGet && r.Header.Get("Range") == "" {
+		if fn, err := importer.ParseCollectionFilename(filename); err == nil {
+			a.svc.CountCollectionDownload(r.Context(), a.repo(r), fn.Namespace, fn.Name)
+		}
+	}
 	w.Header().Set("Content-Type", "application/gzip")
 	w.Header().Set("Content-Disposition", `attachment; filename="`+filename+`"`)
 	http.ServeContent(w, r, filename, blob.ModTime, blob)

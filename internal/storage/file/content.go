@@ -194,6 +194,24 @@ func (c collections) DeleteVersion(ctx context.Context, repo, namespace, name, v
 	return nil
 }
 
+func (c collections) AddDownloads(ctx context.Context, repo, namespace, name string, n int64) error {
+	_, unlock, err := c.s.Lock(ctx)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	p, err := c.s.path("repositories", repo, namespace, name, "collection.json")
+	if err != nil {
+		return storage.ErrNotFound
+	}
+	var col model.Collection
+	if err := readJSON(p, &col); err != nil {
+		return err
+	}
+	col.DownloadCount += n
+	return writeJSON(p, &col)
+}
+
 type roles struct{ s *Store }
 
 func (r roles) List(_ context.Context) ([]*model.Role, error) {

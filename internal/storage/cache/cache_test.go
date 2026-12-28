@@ -197,3 +197,60 @@ func TestConcurrentReadsAndWrites(t *testing.T) {
 		t.Fatalf("versions of ns.w0 = %d, want 20", len(vs))
 	}
 }
+
+// Counting must neither rebuild the index nor lose or double counts while
+// other writers cause rebuilds, and must not deadlock with them.
+func TestAddDownloads(t *testing.T) {
+	ctx := context.Background()
+	cached, other, _ := stores(t)
+	create(t, cached, "a", "b", "1.0.0")
+	names(t, cached)
+	before, err := other.(storage.ChangeTracker).CollectionsGeneration(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cached.Collections().AddDownloads(ctx, repo, "a", "b", 5); err != nil {
+		t.Fatal(err)
+	}
+	if after, _ := other.(storage.ChangeTracker).CollectionsGeneration(ctx); after != before {
+		t.Error("counting changed the generation")
+	}
+	if err := cached.Collections().AddDownloads(ctx, repo, "a", "nope", 1); !errors.Is(err, storage.ErrNotFound) {
+		t.Errorf("missing collection: %v", err)
+	}
+
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Go(func() {
+			for range 25 {
+				if err := cached.Collections().AddDownloads(ctx, repo, "a", "b", 1); err != nil {
+					t.Error(err)
+				}
+			}
+		})
+	}
+	wg.Go(func() {
+		for i := range 25 {
+			ctx, unlock, err := cached.Lock(ctx)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			c, err := cached.Collections().GetCollection(ctx, repo, "a", "b")
+			if err == nil {
+				c.Deprecated = i%2 == 0
+				err = cached.Collections().UpdateCollection(ctx, repo, c)
+			}
+			unlock()
+			if err != nil {
+				t.Error(err)
+			}
+		}
+	})
+	wg.Wait()
+	for name, s := range map[string]storage.Store{"cached": cached, "stored": other} {
+		if c, err := s.Collections().GetCollection(ctx, repo, "a", "b"); err != nil || c.DownloadCount != 105 {
+			t.Errorf("%s: %+v, %v", name, c, err)
+		}
+	}
+}
