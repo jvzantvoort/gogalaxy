@@ -1,0 +1,62 @@
+name: Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Weekly, to catch vulnerabilities published while the code is unchanged.
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  vulncheck:
+    name: Vulnerability check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: golang/govulncheck-action@v1
+        with:
+          # Scan the Go version that releases are built with. The action's
+          # default ("stable") would take precedence over go.mod and hide
+          # standard library vulnerabilities in the released binaries.
+          go-version-input: ""
+          go-version-file: go.mod
+
+  image:
+    name: Image scan (source)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Build image
+        run: make docker VERSION=scan
+      - uses: anchore/scan-action@v7
+        with:
+          image: gogalaxy:scan
+          only-fixed: true
+          severity-cutoff: high
+          output-format: table
+
+  published-image:
+    # A failure here while "Image scan (source)" passes means that a new
+    # release is needed to get the fixes to users.
+    name: Image scan (published)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: anchore/scan-action@v7
+        with:
+          image: ghcr.io/jvzantvoort/gogalaxy:latest
+          only-fixed: true
+          severity-cutoff: high
+          output-format: table

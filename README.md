@@ -166,9 +166,14 @@ GitHub Actions:
 
 * **CI** (`.github/workflows/ci.yml`, every push and PR): `go mod tidy` check,
   golangci-lint, race tests with coverage on the go.mod and stable Go
-  versions, govulncheck, and a GoReleaser snapshot build of all binaries and
-  the container image. PR titles must follow
+  versions, and a GoReleaser snapshot build of all binaries and the container
+  image. PR titles must follow
   [Conventional Commits](https://www.conventionalcommits.org/).
+* **Security** (`.github/workflows/security.yml`, every push to `main`, every
+  PR and weekly): govulncheck on the source and a Grype scan of the container
+  image, which fails on high or critical vulnerabilities that have a fix. The
+  weekly run also scans the published `latest` image; if only that scan fails,
+  a new release is needed.
 * **Release** (`.github/workflows/release.yml`): versions come from the
   commit messages on `main`. release-please keeps a release PR open with the
   next version and `CHANGELOG.md` (`fix:` → patch, `feat:` → minor while
@@ -178,6 +183,10 @@ GitHub Actions:
   and pushes `ghcr.io/jvzantvoort/gogalaxy:{X.Y.Z,X.Y,latest}`.
   Pushing a `v*` tag by hand also produces a release.
 * **Dependabot** keeps Go modules, actions and the base image current.
+
+Releases are built, and scanned by govulncheck, with the Go version of the
+`toolchain` line in `go.mod`. When the scan reports standard library
+vulnerabilities, update it: `go get toolchain@go1.x.y`.
 
 Container usage:
 
