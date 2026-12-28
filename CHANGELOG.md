@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.1](https://github.com/jvzantvoort/gogalaxy/compare/v0.4.0...v0.4.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* serialise writes between processes and repair duplicate IDs ([9e3ccd9](https://github.com/jvzantvoort/gogalaxy/commit/9e3ccd971d41c061aa0f9f2c01a39932c67823f5))
+* serialise writes between processes and repair duplicate IDs ([4da62b3](https://github.com/jvzantvoort/gogalaxy/commit/4da62b3027e7609afe4628cc0138ae25dda1d787))
+
 ## [0.4.0](https://github.com/jvzantvoort/gogalaxy/compare/v0.3.0...v0.4.0) (2026-12-28)
 
 
