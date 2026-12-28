@@ -172,6 +172,8 @@ type Mirror struct {
 	Interval   string `json:"interval,omitempty"`
 	Versions   int    `json:"versions,omitempty"`
 	Repository string `json:"repository,omitempty"`
+	// Dependencies also mirrors what the content depends on.
+	Dependencies bool `json:"dependencies,omitempty"`
 
 	Created     time.Time `json:"created"`
 	LastCheck   time.Time `json:"last_check,omitzero"`

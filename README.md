@@ -109,7 +109,7 @@ Keep selected collections and roles up to date with galaxy.ansible.com, or
 with any other server that speaks the Galaxy API:
 
 ```sh
-gogalaxy mirror collection netbox.netbox
+gogalaxy mirror collection netbox.netbox --with-dependencies
 gogalaxy mirror collection ansible.utils --interval 1d --versions 5
 gogalaxy mirror role geerlingguy.docker --source https://galaxy.example.com
 gogalaxy mirror list
@@ -127,7 +127,11 @@ the configuration.
 * Versions are never removed, neither when they drop out of the last 3 nor by
   `mirror remove`. Use `collection delete` or `role delete`.
 * A failed check is retried after an hour; `mirror list` shows the error.
-* Dependencies are not mirrored automatically; add a mirror for each.
+* `--with-dependencies` also mirrors what the content depends on, and the
+  dependencies of that, from the same source. For collections that is, for each
+  mirrored version, the highest version of every dependency that is allowed;
+  for roles the version that is asked for or else the latest. Dependencies are
+  looked up again at every check. Roles at a Git URL are skipped.
 * The source is accessed without credentials. The proxy environment variables
   (`HTTPS_PROXY`, `NO_PROXY`) are honoured. Roles on galaxy.ansible.com are
   downloaded from github.com.

@@ -30,12 +30,17 @@ type MirrorSettings struct {
 	Interval   string
 	Versions   int
 	Repository string
+	// Dependencies also mirrors the dependencies, from the same source.
+	Dependencies *bool
 }
 
 // MirrorResult lists what a check did.
 type MirrorResult struct {
 	Added   []string // versions imported now
 	Present []string // selected versions that were there already
+
+	Dependencies []string // dependencies imported now, as "namespace.name version"
+	Skipped      []string // dependencies that are not on a Galaxy server
 }
 
 // SetMirror creates a mirror or changes its settings. created reports which.
@@ -91,6 +96,9 @@ func (s *Service) SetMirror(ctx context.Context, kind, namespace, name string, i
 			return nil, false, err
 		}
 		m.Repository = in.Repository
+	}
+	if in.Dependencies != nil {
+		m.Dependencies = *in.Dependencies
 	}
 	return m, created, s.Store.Mirrors().Save(ctx, m)
 }
@@ -152,10 +160,10 @@ func (s *Service) MirrorDue(m *model.Mirror) time.Time {
 func (s *Service) SyncMirror(ctx context.Context, m *model.Mirror) (*MirrorResult, error) {
 	// Recorded first, so that a running server does not start the same check
 	// when a CLI command is busy with it.
-	if err := s.setMirrorStatus(ctx, m, time.Now().UTC(), mirrorInterrupted); err != nil {
-		return nil, err
-	}
 	res := &MirrorResult{}
+	if err := s.setMirrorStatus(ctx, m, time.Now().UTC(), mirrorInterrupted); err != nil {
+		return res, err
+	}
 	err := s.syncMirror(ctx, s.EffectiveMirror(m), res)
 
 	checked, msg := time.Now().UTC(), ""
@@ -214,35 +222,44 @@ func (s *Service) syncCollection(ctx context.Context, c *galaxy.Client, m *model
 	if err != nil {
 		return err
 	}
-	return importVersions(ctx, latestVersions(all, m.Versions), res, func(v string) (bool, error) {
-		_, err := s.Store.Collections().GetVersion(ctx, m.Repository, m.Namespace, m.Name, v)
-		if err == nil {
-			return false, nil
-		}
-		if !errors.Is(err, storage.ErrNotFound) {
-			return false, err
-		}
-		art, err := c.CollectionVersion(ctx, m.Namespace, m.Name, v)
-		if err != nil {
-			return false, err
-		}
-		body, err := c.Download(ctx, art.URL)
-		if err != nil {
-			return false, err
-		}
-		defer body.Close()
-		task, err := s.PublishCollection(ctx, System, PublishRequest{
-			Repository: m.Repository, Filename: fmt.Sprintf("%s-%s-%s.tar.gz", m.Namespace, m.Name, v),
-			SHA256: art.SHA256, Body: body,
-		})
-		if err != nil {
-			return false, err
-		}
-		if task.State != model.TaskCompleted {
-			return false, errors.New(task.Error.Description)
-		}
-		return true, nil
+	err = importVersions(ctx, latestVersions(all, m.Versions), res, func(v string) (bool, error) {
+		return s.mirrorCollectionVersion(ctx, c, m.Repository, m.Namespace, m.Name, v)
 	})
+	if m.Dependencies && ctx.Err() == nil {
+		err = errors.Join(err, s.syncCollectionDependencies(ctx, c, m, slices.Concat(res.Added, res.Present), res))
+	}
+	return err
+}
+
+// mirrorCollectionVersion imports a version unless it is there already.
+func (s *Service) mirrorCollectionVersion(ctx context.Context, c *galaxy.Client, repo, namespace, name, v string) (added bool, err error) {
+	_, err = s.Store.Collections().GetVersion(ctx, repo, namespace, name, v)
+	if err == nil {
+		return false, nil
+	}
+	if !errors.Is(err, storage.ErrNotFound) {
+		return false, err
+	}
+	art, err := c.CollectionVersion(ctx, namespace, name, v)
+	if err != nil {
+		return false, err
+	}
+	body, err := c.Download(ctx, art.URL)
+	if err != nil {
+		return false, err
+	}
+	defer body.Close()
+	task, err := s.PublishCollection(ctx, System, PublishRequest{
+		Repository: repo, Filename: fmt.Sprintf("%s-%s-%s.tar.gz", namespace, name, v),
+		SHA256: art.SHA256, Body: body,
+	})
+	if err != nil {
+		return false, err
+	}
+	if task.State != model.TaskCompleted {
+		return false, errors.New(task.Error.Description)
+	}
+	return true, nil
 }
 
 func (s *Service) syncRole(ctx context.Context, c *galaxy.Client, m *model.Mirror, res *MirrorResult) error {
@@ -253,31 +270,45 @@ func (s *Service) syncRole(ctx context.Context, c *galaxy.Client, m *model.Mirro
 	if len(remote.Versions) == 0 {
 		return newErr(KindInvalid, "role %s.%s has no versions on %s", m.Namespace, m.Name, m.Source)
 	}
-	urls := make(map[string]string, len(remote.Versions))
-	names := make([]string, 0, len(remote.Versions))
-	for _, v := range remote.Versions {
+	urls, names := roleVersions(remote)
+	err = importVersions(ctx, latestVersions(names, m.Versions), res, func(v string) (bool, error) {
+		return s.mirrorRoleVersion(ctx, c, m.Namespace, m.Name, v, remote, urls[v])
+	})
+	if m.Dependencies && ctx.Err() == nil && len(res.Added)+len(res.Present) > 0 {
+		err = errors.Join(err, s.syncRoleDependencies(ctx, c, m, res))
+	}
+	return err
+}
+
+// roleVersions returns the download URL of every version, and their names.
+func roleVersions(r *galaxy.Role) (urls map[string]string, names []string) {
+	urls = make(map[string]string, len(r.Versions))
+	for _, v := range r.Versions {
 		urls[v.Name] = v.URL
 		names = append(names, v.Name)
 	}
-	return importVersions(ctx, latestVersions(names, m.Versions), res, func(v string) (bool, error) {
-		local, err := s.Store.Roles().Get(ctx, m.Namespace, m.Name)
-		if err != nil && !errors.Is(err, storage.ErrNotFound) {
-			return false, err
-		}
-		if local != nil && local.Version(v) != nil {
-			return false, nil
-		}
-		body, err := c.Download(ctx, urls[v])
-		if err != nil {
-			return false, err
-		}
-		defer body.Close()
-		_, err = s.ImportRole(ctx, System, RoleImport{
-			Namespace: m.Namespace, Name: m.Name, Version: v,
-			GithubUser: remote.GithubUser, GithubRepo: remote.GithubRepo, Body: body,
-		})
-		return err == nil, err
+	return urls, names
+}
+
+// mirrorRoleVersion imports a version unless it is there already.
+func (s *Service) mirrorRoleVersion(ctx context.Context, c *galaxy.Client, namespace, name, v string, remote *galaxy.Role, url string) (added bool, err error) {
+	local, err := s.Store.Roles().Get(ctx, namespace, name)
+	if err != nil && !errors.Is(err, storage.ErrNotFound) {
+		return false, err
+	}
+	if local != nil && local.Version(v) != nil {
+		return false, nil
+	}
+	body, err := c.Download(ctx, url)
+	if err != nil {
+		return false, err
+	}
+	defer body.Close()
+	_, err = s.ImportRole(ctx, System, RoleImport{
+		Namespace: namespace, Name: name, Version: v,
+		GithubUser: remote.GithubUser, GithubRepo: remote.GithubRepo, Body: body,
 	})
+	return err == nil, err
 }
 
 // importVersions runs imp for every version. A version that fails does not
@@ -339,18 +370,11 @@ func (s *Service) SyncDueMirrors(ctx context.Context) {
 		case ctx.Err() != nil:
 			return
 		case err != nil:
-			log.Error("mirror check failed", "added", res.versions(), "error", err)
+			log.Error("mirror check failed", "added", res.Added, "dependencies", res.Dependencies, "error", err)
 		default:
-			log.Info("mirror checked", "added", res.versions())
+			log.Info("mirror checked", "added", res.Added, "dependencies", res.Dependencies)
 		}
 	}
-}
-
-func (r *MirrorResult) versions() []string {
-	if r == nil {
-		return nil
-	}
-	return r.Added
 }
 
 // StartMirroring looks for mirrors that are due now and every poll. The

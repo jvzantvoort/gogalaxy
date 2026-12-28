@@ -28,15 +28,19 @@ configuration.`,
 
 func newMirrorSetCmd(kind string) *cobra.Command {
 	var in service.MirrorSettings
+	var deps bool
 	cmd := &cobra.Command{
 		Use:   kind + " <namespace.name>...",
 		Short: "Mirror " + kind + "s, or change the settings of existing mirrors",
-		Example: fmt.Sprintf("  gogalaxy mirror %[1]s %[2]s\n  gogalaxy mirror %[1]s %[2]s --interval 1d --versions 5",
+		Example: fmt.Sprintf("  gogalaxy mirror %[1]s %[2]s\n  gogalaxy mirror %[1]s %[2]s --with-dependencies --interval 1d --versions 5",
 			kind, map[string]string{model.MirrorCollection: "netbox.netbox", model.MirrorRole: "geerlingguy.docker"}[kind]),
 		Args: cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if cmd.Flags().Changed("versions") && in.Versions < 1 {
 				return errors.New("--versions must be at least 1")
+			}
+			if cmd.Flags().Changed("with-dependencies") {
+				in.Dependencies = &deps
 			}
 			return eachMirror(args, func(a *app, ns, name string) error {
 				m, created, err := a.svc.SetMirror(cmd.Context(), kind, ns, name, in)
@@ -59,6 +63,7 @@ func newMirrorSetCmd(kind string) *cobra.Command {
 	f.StringVar(&in.Source, "source", "", "URL of the Galaxy server (default: mirror.source, https://galaxy.ansible.com)")
 	f.StringVar(&in.Interval, "interval", "", "time between checks, e.g. 12h, 1d or 2w (default: mirror.interval, 1w)")
 	f.IntVar(&in.Versions, "versions", 0, "number of latest versions to mirror (default: mirror.versions, 3)")
+	f.BoolVar(&deps, "with-dependencies", false, "also mirror the "+kind+"s that these depend on (--with-dependencies=false to stop)")
 	if kind == model.MirrorCollection {
 		repoFlag(cmd, &in.Repository)
 	}
@@ -91,10 +96,16 @@ func eachMirror(args []string, fn func(a *app, ns, name string) error) error {
 
 func syncMirror(cmd *cobra.Command, a *app, m *model.Mirror) error {
 	res, err := a.svc.SyncMirror(cmd.Context(), m)
-	if res != nil && len(res.Added) > 0 {
+	if len(res.Added) > 0 {
 		fmt.Printf("%s %s.%s: imported %s\n", m.Kind, m.Namespace, m.Name, strings.Join(res.Added, ", "))
 	} else if err == nil {
 		fmt.Printf("%s %s.%s: up to date (%s)\n", m.Kind, m.Namespace, m.Name, strings.Join(res.Present, ", "))
+	}
+	for _, d := range res.Dependencies {
+		fmt.Printf("  dependency %s: imported\n", d)
+	}
+	for _, d := range res.Skipped {
+		fmt.Printf("  dependency %s: skipped, it is not on a Galaxy server\n", d)
 	}
 	return err
 }
@@ -115,18 +126,21 @@ func newMirrorListCmd() *cobra.Command {
 				return err
 			}
 			tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
-			fmt.Fprintln(tw, "KIND\tNAME\tSOURCE\tVERSIONS\tINTERVAL\tLAST SUCCESS\tNEXT CHECK\tLAST ERROR")
+			fmt.Fprintln(tw, "KIND\tNAME\tSOURCE\tVERSIONS\tDEPENDENCIES\tINTERVAL\tLAST SUCCESS\tNEXT CHECK\tLAST ERROR")
 			for _, m := range all {
 				e := a.svc.EffectiveMirror(m)
-				last, status := "never", "-"
+				last, status, deps := "never", "-", "no"
+				if m.Dependencies {
+					deps = "yes"
+				}
 				if !m.LastSuccess.IsZero() {
 					last = m.LastSuccess.Local().Format(time.DateTime)
 				}
 				if m.LastError != "" {
 					status = strings.ReplaceAll(m.LastError, "\n", "; ")
 				}
-				fmt.Fprintf(tw, "%s\t%s.%s\t%s\t%d\t%s\t%s\t%s\t%s\n", m.Kind, m.Namespace, m.Name, e.Source,
-					e.Versions, e.Interval, last, a.svc.MirrorDue(m).Local().Format(time.DateTime), status)
+				fmt.Fprintf(tw, "%s\t%s.%s\t%s\t%d\t%s\t%s\t%s\t%s\t%s\n", m.Kind, m.Namespace, m.Name, e.Source,
+					e.Versions, deps, e.Interval, last, a.svc.MirrorDue(m).Local().Format(time.DateTime), status)
 			}
 			return tw.Flush()
 		},
