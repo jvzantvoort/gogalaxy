@@ -382,6 +382,37 @@ func (t tasks) Save(ctx context.Context, task *model.Task) error {
 	return writeJSON(p, task)
 }
 
+func (t tasks) DeleteBefore(ctx context.Context, before time.Time) (int, error) {
+	_, unlock, err := t.s.Lock(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer unlock()
+	dir, err := t.s.path("tasks")
+	if err != nil {
+		return 0, err
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil && !os.IsNotExist(err) {
+		return 0, err
+	}
+	deleted := 0
+	for _, e := range entries {
+		if filepath.Ext(e.Name()) != ".json" {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil || !info.Mode().IsRegular() || !info.ModTime().Before(before) {
+			continue
+		}
+		if err := os.Remove(filepath.Join(dir, e.Name())); err != nil {
+			return deleted, err
+		}
+		deleted++
+	}
+	return deleted, nil
+}
+
 type artifacts struct{ s *Store }
 
 func (a artifacts) Put(_ context.Context, kind, filename string, r io.Reader) error {

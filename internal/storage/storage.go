@@ -115,6 +115,8 @@ type RoleStore interface {
 type TaskStore interface {
 	Get(ctx context.Context, id string) (*model.Task, error)
 	Save(ctx context.Context, t *model.Task) error
+	// DeleteBefore removes the tasks that were last saved before t.
+	DeleteBefore(ctx context.Context, t time.Time) (deleted int, err error)
 }
 
 // MirrorStore persists mirrors, identified by kind, namespace and name.
