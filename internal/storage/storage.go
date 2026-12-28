@@ -63,10 +63,14 @@ type UserStore interface {
 type TokenStore interface {
 	// Lookup returns the username owning the token.
 	Lookup(ctx context.Context, token string) (string, error)
-	// Set replaces any existing token of the user.
-	Set(ctx context.Context, username, token string) error
-	// Revoke removes the token of the user, if any.
-	Revoke(ctx context.Context, username string) error
+	// Set stores a token. It replaces the token of the user with the same name.
+	Set(ctx context.Context, username, name, token string) error
+	// List returns the tokens of the user, sorted by name.
+	List(ctx context.Context, username string) ([]model.Token, error)
+	// Revoke removes the token of the user with the given name.
+	Revoke(ctx context.Context, username, name string) error
+	// RevokeAll removes all tokens of the user, if any.
+	RevokeAll(ctx context.Context, username string) error
 }
 
 // NamespaceStore persists namespaces.

@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"regexp"
+	"slices"
 	"time"
 
 	"github.com/jvzantvoort/gogalaxy/internal/auth"
@@ -114,25 +115,64 @@ func (s *Service) DeleteUser(ctx context.Context, username string) error {
 	return err
 }
 
-// IssueToken creates a new API token for the user, replacing any existing one.
-func (s *Service) IssueToken(ctx context.Context, username string) (string, error) {
-	if _, err := s.GetUser(ctx, username); err != nil {
-		return "", err
+// tokenNameRe matches valid token names.
+var tokenNameRe = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$`)
+
+// IssueToken creates a new API token for the user. It replaces the user's
+// token with the same name, which replaced reports. An empty name selects
+// model.DefaultToken.
+func (s *Service) IssueToken(ctx context.Context, username, name string) (token string, replaced bool, err error) {
+	if name == "" {
+		name = model.DefaultToken
 	}
+	if !tokenNameRe.MatchString(name) {
+		return "", false, newErr(KindInvalid, "invalid token name %q: use letters, digits, dots, dashes and underscores", name)
+	}
+	ctx, unlock, err := s.Store.Lock(ctx)
+	if err != nil {
+		return "", false, err
+	}
+	defer unlock()
+	existing, err := s.ListTokens(ctx, username)
+	if err != nil {
+		return "", false, err
+	}
+	replaced = slices.ContainsFunc(existing, func(t model.Token) bool { return t.Name == name })
 	b := make([]byte, 20)
 	if _, err := rand.Read(b); err != nil {
-		return "", err
+		return "", false, err
 	}
-	token := hex.EncodeToString(b)
-	if err := s.Store.Tokens().Set(ctx, username, token); err != nil {
-		return "", err
-	}
-	return token, nil
+	token = hex.EncodeToString(b)
+	return token, replaced, s.Store.Tokens().Set(ctx, username, name, token)
 }
 
-// RevokeToken removes the API token of the user.
-func (s *Service) RevokeToken(ctx context.Context, username string) error {
-	return s.Store.Tokens().Revoke(ctx, username)
+// ListTokens returns the names and creation times of the user's API tokens.
+func (s *Service) ListTokens(ctx context.Context, username string) ([]model.Token, error) {
+	if _, err := s.GetUser(ctx, username); err != nil {
+		return nil, err
+	}
+	return s.Store.Tokens().List(ctx, username)
+}
+
+// RevokeToken removes the user's API token with the given name (by default
+// model.DefaultToken).
+func (s *Service) RevokeToken(ctx context.Context, username, name string) error {
+	if name == "" {
+		name = model.DefaultToken
+	}
+	err := s.Store.Tokens().Revoke(ctx, username, name)
+	if errors.Is(err, storage.ErrNotFound) {
+		return newErr(KindNotFound, "user %q has no token named %q", username, name)
+	}
+	return err
+}
+
+// RevokeAllTokens removes all API tokens of the user.
+func (s *Service) RevokeAllTokens(ctx context.Context, username string) error {
+	if _, err := s.GetUser(ctx, username); err != nil {
+		return err
+	}
+	return s.Store.Tokens().RevokeAll(ctx, username)
 }
 
 // CreateNamespace creates a namespace owned by owners.

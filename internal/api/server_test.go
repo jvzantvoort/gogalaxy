@@ -71,7 +71,7 @@ func newEnv(t *testing.T, settings map[string]any) *env {
 		if _, err := svc.CreateUser(ctx, u); err != nil {
 			t.Fatal(err)
 		}
-		if e.tokens[u.Username], err = svc.IssueToken(ctx, u.Username); err != nil {
+		if e.tokens[u.Username], _, err = svc.IssueToken(ctx, u.Username, ""); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -292,6 +292,75 @@ func TestInvalidCredentials(t *testing.T) {
 	resp.Body.Close()
 	if len(tok["token"]) != 40 {
 		t.Fatalf("token response %v", tok)
+	}
+}
+
+func TestNamedTokens(t *testing.T) {
+	e := newEnv(t, nil)
+	const url = "/api/galaxy/v3/auth/token/"
+	create := func(query string) string {
+		t.Helper()
+		code, out := e.do("alice", http.MethodPost, url+query, nil, "")
+		tok, _ := out["token"].(string)
+		if code != http.StatusOK || len(tok) != 40 {
+			t.Fatalf("create %q: %d %v", query, code, out)
+		}
+		return tok
+	}
+	works := func(tok string) bool {
+		t.Helper()
+		e.tokens["probe"] = tok
+		code, _ := e.get("probe", url)
+		return code == http.StatusOK
+	}
+	first := e.tokens["alice"] // named "default"
+	laptop, ci := create("?name=laptop"), create("?name=ci")
+	if !works(first) || !works(laptop) || !works(ci) {
+		t.Fatal("a new token disabled another one")
+	}
+	if laptop2 := create("?name=laptop"); works(laptop) || !works(laptop2) || !works(ci) {
+		t.Error("a token must replace the one with the same name only")
+	}
+	_, list := e.get("alice", url)
+	if got := fmt.Sprint(list["data"]); strings.Count(got, "name:") != 3 || strings.Contains(got, ci) {
+		t.Errorf("list: %v", got)
+	}
+
+	for query, want := range map[string]int{"?name=ci": http.StatusNoContent, "?name=nope": http.StatusNotFound} {
+		if code, _ := e.do("alice", http.MethodDelete, url+query, nil, ""); code != want {
+			t.Errorf("delete %q: %d, want %d", query, code, want)
+		}
+	}
+	if works(ci) || !works(first) {
+		t.Error("revoking a token must affect that token only")
+	}
+	if code, _ := e.do("alice", http.MethodPost, url+"?name=a/b", nil, ""); code != http.StatusBadRequest {
+		t.Errorf("invalid name: %d", code)
+	}
+	if code, _ := e.get("", url); code != http.StatusUnauthorized {
+		t.Errorf("anonymous list: %d", code)
+	}
+
+	// Without a name everything works as in galaxy_ng.
+	next := create("")
+	if works(first) || !works(next) {
+		t.Error("the default token was not replaced")
+	}
+	e.tokens["alice"] = next
+	if code, _ := e.do("alice", http.MethodDelete, url, nil, ""); code != http.StatusNoContent || works(next) {
+		t.Errorf("deleting the default token: %d", code)
+	}
+
+	// Tokens go with the user, also when the name is used again.
+	bob := e.tokens["bob"]
+	if err := e.svc.DeleteUser(context.Background(), "bob"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.CreateUser(context.Background(), service.NewUser{Username: "bob"}); err != nil {
+		t.Fatal(err)
+	}
+	if works(bob) {
+		t.Error("the token of a deleted user works")
 	}
 }
 

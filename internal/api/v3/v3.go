@@ -29,6 +29,7 @@ func New(svc *service.Service) *API { return &API{svc: svc} }
 // Routes registers the v3 endpoints on r. It is mounted both at
 // <prefix>/v3/ (default repository) and at <prefix>/content/{repo}/v3/.
 func (a *API) Routes(r chi.Router) {
+	r.Get("/auth/token/", a.listTokens)
 	r.Post("/auth/token/", a.createToken)
 	r.Delete("/auth/token/", a.deleteToken)
 
@@ -95,13 +96,36 @@ func (a *API) taskHref(id string) string {
 
 // --- tokens -----------------------------------------------------------------
 
+// listTokens is not part of galaxy_ng, which has one token per user.
+func (a *API) listTokens(w http.ResponseWriter, r *http.Request) {
+	u := auth.UserFrom(r.Context())
+	if u == nil {
+		httpx.V3Error(w, http.StatusUnauthorized, "not_authenticated", "Authentication credentials were not provided.", "")
+		return
+	}
+	tokens, err := a.svc.ListTokens(r.Context(), u.Username)
+	if err != nil {
+		httpx.V3Fail(w, r, err)
+		return
+	}
+	p := httpx.LimitOffset(r, len(tokens))
+	lo, hi := p.Slice()
+	out := make([]map[string]string, 0, hi-lo)
+	for _, t := range tokens[lo:hi] {
+		out = append(out, map[string]string{"name": t.Name, "created_at": httpx.Time(t.Created)})
+	}
+	httpx.V3List(w, r, p, out)
+}
+
+// createToken replaces the token named by the optional name parameter, by
+// default the one that galaxy_ng clients know.
 func (a *API) createToken(w http.ResponseWriter, r *http.Request) {
 	u := auth.UserFrom(r.Context())
 	if u == nil {
 		httpx.V3Error(w, http.StatusUnauthorized, "not_authenticated", "Authentication credentials were not provided.", "")
 		return
 	}
-	token, err := a.svc.IssueToken(r.Context(), u.Username)
+	token, _, err := a.svc.IssueToken(r.Context(), u.Username, r.URL.Query().Get("name"))
 	if err != nil {
 		httpx.V3Fail(w, r, err)
 		return
@@ -115,7 +139,10 @@ func (a *API) deleteToken(w http.ResponseWriter, r *http.Request) {
 		httpx.V3Error(w, http.StatusUnauthorized, "not_authenticated", "Authentication credentials were not provided.", "")
 		return
 	}
-	if err := a.svc.RevokeToken(r.Context(), u.Username); err != nil {
+	name := r.URL.Query().Get("name")
+	err := a.svc.RevokeToken(r.Context(), u.Username, name)
+	// Like galaxy_ng, revoking the default token always succeeds.
+	if err != nil && (name != "" || service.KindOf(err) != service.KindNotFound) {
 		httpx.V3Fail(w, r, err)
 		return
 	}

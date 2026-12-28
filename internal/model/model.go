@@ -22,6 +22,16 @@ type User struct {
 	Modified     time.Time `json:"modified"`
 }
 
+// DefaultToken is the name of a token that was created without one.
+const DefaultToken = "default"
+
+// Token describes an API token; the token itself is not stored.
+type Token struct {
+	Username string    `json:"username"`
+	Name     string    `json:"name,omitempty"`
+	Created  time.Time `json:"created"`
+}
+
 // Namespace groups collections and roles and determines who may publish them.
 type Namespace struct {
 	ID          int64     `json:"id"`
