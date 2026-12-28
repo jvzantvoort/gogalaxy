@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.0](https://github.com/jvzantvoort/gogalaxy/compare/v0.3.0...v0.4.0) (2026-12-28)
+
+
+### Features
+
+* create, schedule and restore backups ([5bc380d](https://github.com/jvzantvoort/gogalaxy/commit/5bc380d901ce81079f30076aa242922fe46f8446))
+* create, schedule and restore backups ([cdcfc11](https://github.com/jvzantvoort/gogalaxy/commit/cdcfc116c415d5254fbf61fdaadface0a4a44ee4))
+
 ## [0.3.0](https://github.com/jvzantvoort/gogalaxy/compare/v0.2.0...v0.3.0) (2026-12-28)
 
 
