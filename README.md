@@ -278,7 +278,7 @@ For RHEL 10 / Rocky Linux 10. On ARM, replace `x86_64` by `aarch64`:
 <!-- x-release-please-start-version -->
 
 ```sh
-VERSION=0.8.0
+VERSION=0.9.0
 sudo dnf install https://github.com/jvzantvoort/gogalaxy/releases/download/v$VERSION/gogalaxy-$VERSION-1.x86_64.rpm
 cd / && sudo -u gogalaxy gogalaxy setup   # first administrator
 sudo systemctl enable --now gogalaxy      # start now and at every boot
