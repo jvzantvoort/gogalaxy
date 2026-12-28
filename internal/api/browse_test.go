@@ -224,3 +224,46 @@ func TestDocumentation(t *testing.T) {
 		t.Errorf("reading documentation counts as a download: %v", info["download_count"])
 	}
 }
+
+func TestStartPageSources(t *testing.T) {
+	start := func(e *env) string {
+		t.Helper()
+		req, _ := http.NewRequest(http.MethodGet, e.srv.URL+"/", nil)
+		req.Header.Set("Accept", "text/html")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		body, _ := io.ReadAll(resp.Body)
+		return string(body)
+	}
+	for _, anonymous := range []bool{true, false} {
+		e := newEnv(t, map[string]any{"auth.anonymous_read": anonymous})
+		if strings.Contains(start(e), "Mirror sources") {
+			t.Error("shows sources without mirrors")
+		}
+		other := newEnv(t, nil)
+		for name, source := range map[string]string{"good": other.srv.URL, "bad": other.srv.URL + "/nothing"} {
+			if _, _, err := e.svc.SetMirror(context.Background(), model.MirrorCollection, "ns", name, service.MirrorSettings{Source: source}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if body := start(e); strings.Count(body, "Not tested yet") != map[bool]int{true: 2}[anonymous] {
+			t.Errorf("before the test:\n%s", body)
+		}
+		e.svc.TestDueSources(context.Background())
+		body := start(e)
+		if !anonymous {
+			if strings.Contains(body, other.srv.URL) {
+				t.Error("shows the sources to everybody")
+			}
+			continue
+		}
+		for _, want := range []string{">Works<", "Does not work", "is not a Galaxy server", other.srv.URL + "/nothing/"} {
+			if !strings.Contains(body, want) {
+				t.Errorf("no %q in\n%s", want, body)
+			}
+		}
+	}
+}

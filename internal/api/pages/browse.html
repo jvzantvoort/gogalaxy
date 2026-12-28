@@ -4,15 +4,15 @@
 <input type="search" name="q" value="{{.Query}}" aria-label="Search"> <button>Search</button>
 </form>
 {{if .Items}}<p>Found: {{.Total}}</p>
-<table>
+<table class="list">
 <thead><tr><th>Name</th><th>Type</th><th>Latest</th><th>Downloads</th><th>Description</th></tr></thead>
 <tbody>
 {{range .Items}}<tr>
 <td>{{if .Role}}<a href="{{$base}}/browse/roles/{{.Namespace}}/{{.Name}}/">{{else}}<a href="{{$base}}/browse/collections/{{.Repo}}/{{.Namespace}}/{{.Name}}/">{{end}}{{.Namespace}}.{{.Name}}</a>{{if .Deprecated}} (deprecated){{end}}</td>
-<td>{{if .Role}}role{{else}}collection{{if $many}} ({{.Repo}}){{end}}{{end}}</td>
-<td>{{.Version}}</td>
-<td>{{.Downloads}}</td>
-<td>{{.Description}}</td>
+<td data-label="Type">{{if .Role}}role{{else}}collection{{if $many}} ({{.Repo}}){{end}}{{end}}</td>
+{{if .Version}}<td data-label="Latest">{{.Version}}</td>{{else}}<td></td>{{end}}
+<td data-label="Downloads">{{.Downloads}}</td>
+<td><div class="clamp" title="{{.Description}}">{{.Description}}</div></td>
 </tr>
 {{end}}</tbody>
 </table>

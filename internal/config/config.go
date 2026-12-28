@@ -136,6 +136,8 @@ type MirrorConfig struct {
 	Interval string `mapstructure:"interval"`
 	// Versions is the number of latest versions to mirror.
 	Versions int `mapstructure:"versions"`
+	// TestInterval is the time between tests whether the sources work.
+	TestInterval string `mapstructure:"test_interval"`
 }
 
 // BackupConfig controls backups.
@@ -204,6 +206,7 @@ func SetDefaults(v *viper.Viper) {
 	v.SetDefault("mirror.source", "https://galaxy.ansible.com")
 	v.SetDefault("mirror.interval", "1w")
 	v.SetDefault("mirror.versions", 3)
+	v.SetDefault("mirror.test_interval", "15m")
 
 	v.SetDefault("backup.path", "")
 
@@ -304,6 +307,9 @@ func (c *Config) Validate() error {
 	}
 	if _, err := ParseInterval(c.Mirror.Interval); err != nil {
 		return fmt.Errorf("mirror.interval: %w", err)
+	}
+	if _, err := ParseInterval(c.Mirror.TestInterval); err != nil {
+		return fmt.Errorf("mirror.test_interval: %w", err)
 	}
 	if c.Mirror.Versions < 1 {
 		return fmt.Errorf("mirror.versions must be at least 1")

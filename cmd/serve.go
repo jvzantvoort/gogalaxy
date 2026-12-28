@@ -78,6 +78,7 @@ var serveCmd = &cobra.Command{
 
 		// Also picks up mirrors added by CLI commands while running.
 		defer a.svc.StartMirroring(time.Minute)()
+		defer a.svc.StartSourceTests(time.Minute)()
 		defer a.svc.StartBackups(time.Minute)()
 		defer a.svc.StartTaskCleanup(24 * time.Hour)()
 
