@@ -23,6 +23,9 @@ const mirrorRetry = time.Hour
 // process is killed, so that the check is retried.
 const mirrorInterrupted = "check started but not finished"
 
+// jobStopped is the status of a check or backup that was cancelled.
+const jobStopped = "interrupted"
+
 // MirrorSettings are the settings of a mirror; empty fields are left as they
 // are, or at the configured default for a new mirror.
 type MirrorSettings struct {
@@ -189,7 +192,7 @@ func (s *Service) SyncMirror(ctx context.Context, m *model.Mirror) (*MirrorResul
 	checked, msg := time.Now().UTC(), ""
 	switch {
 	case err != nil && ctx.Err() != nil:
-		checked, msg = time.Time{}, "interrupted" // due immediately
+		checked, msg = time.Time{}, jobStopped // due immediately
 	case err != nil:
 		msg = err.Error()
 	}

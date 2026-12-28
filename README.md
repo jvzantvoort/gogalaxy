@@ -81,6 +81,7 @@ curl -X POST -u alice:pw 'http://localhost:8000/api/galaxy/v3/auth/token/?name=l
 |---|---|
 | `setup` | create the configuration file and the first administrator |
 | `serve` | run the API server |
+| `status` | show whether the server, mirrors and backups work, and what is stored |
 | `user add/list/set/passwd/token/delete` | manage accounts and API tokens |
 | `namespace create/list/add-owner/remove-owner/delete` | manage namespaces and their owners |
 | `collection import/list/delete/deprecate` | manage collections without going through the API |
@@ -285,6 +286,13 @@ the service could not read files created by root:
 ```sh
 cd /
 sudo -u gogalaxy gogalaxy user add alice --token   # script: /usr/local/bin/gogalaxy
+```
+
+Check that everything works; the command fails when there is a problem, so it
+suits monitoring too (with `--json` if you like):
+
+```sh
+sudo -u gogalaxy gogalaxy status
 ```
 
 Open the firewall and follow the log:
