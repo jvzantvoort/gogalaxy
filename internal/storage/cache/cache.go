@@ -38,6 +38,9 @@ type store struct {
 	cols *collections
 }
 
+// Unwrap returns the store without the index.
+func (s *store) Unwrap() storage.Store { return s.Store }
+
 func (s *store) Collections() storage.CollectionStore { return s.cols }
 
 type collections struct {

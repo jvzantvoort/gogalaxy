@@ -29,6 +29,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 
@@ -45,6 +46,7 @@ func init() { storage.Register(DriverName, New) }
 type Store struct {
 	root string
 	mu   sync.Mutex // serialises writers only
+	lock *dirLock
 }
 
 // New creates (if needed) and opens a file store at cfg.Path.
@@ -56,13 +58,24 @@ func New(cfg config.StorageConfig) (storage.Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, d := range []string{"users", "tokens", "namespaces", "repositories", "roles", "tasks",
-		filepath.Join("artifacts", storage.KindCollection), filepath.Join("artifacts", storage.KindRole)} {
-		if err := os.MkdirAll(filepath.Join(root, d), 0o750); err != nil {
-			return nil, fmt.Errorf("file storage: %w", err)
+	s := &Store{root: root}
+	if err := s.createDirs(); err != nil {
+		return nil, fmt.Errorf("file storage: %w", err)
+	}
+	if s.lock, err = newDirLock(root); err != nil {
+		return nil, fmt.Errorf("file storage: %w", err)
+	}
+	return s, nil
+}
+
+func (s *Store) createDirs() error {
+	for _, d := range append(slices.Clone(metadataDirs),
+		filepath.Join("artifacts", storage.KindCollection), filepath.Join("artifacts", storage.KindRole)) {
+		if err := os.MkdirAll(filepath.Join(s.root, d), 0o750); err != nil {
+			return err
 		}
 	}
-	return &Store{root: root}, nil
+	return nil
 }
 
 // Root returns the storage directory.
@@ -76,7 +89,7 @@ func (s *Store) Roles() storage.RoleStore             { return roles{s} }
 func (s *Store) Tasks() storage.TaskStore             { return tasks{s} }
 func (s *Store) Mirrors() storage.MirrorStore         { return mirrors{s} }
 func (s *Store) Artifacts() storage.ArtifactStore     { return artifacts{s} }
-func (s *Store) Close() error                         { return nil }
+func (s *Store) Close() error                         { return s.lock.close() }
 
 // path joins root with validated path components.
 func (s *Store) path(parts ...string) (string, error) {
