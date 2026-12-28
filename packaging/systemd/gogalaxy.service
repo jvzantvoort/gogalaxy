@@ -8,7 +8,8 @@ After=network-online.target
 Type=exec
 User=gogalaxy
 Group=gogalaxy
-ExecStart=/usr/local/bin/gogalaxy serve --config /etc/gogalaxy/gogalaxy.yaml
+# In /usr/local/bin (install.sh) or /usr/bin (RPM).
+ExecStart=gogalaxy serve --config /etc/gogalaxy/gogalaxy.yaml
 Restart=on-failure
 RestartSec=5s
 # Must exceed server.shutdown_timeout (15s by default).

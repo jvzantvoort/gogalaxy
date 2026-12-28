@@ -172,35 +172,64 @@ it by hand.
 
 ## Running as a service
 
-For RHEL 10 / Rocky Linux 10 (and other systemd distributions). From a source
-checkout:
+### RPM
+
+For RHEL 10 / Rocky Linux 10. Take the version from the
+[latest release](https://github.com/jvzantvoort/gogalaxy/releases/latest); on
+ARM, replace `x86_64` by `aarch64`:
+
+```sh
+VERSION=0.5.0
+sudo dnf install https://github.com/jvzantvoort/gogalaxy/releases/download/v$VERSION/gogalaxy-$VERSION-1.x86_64.rpm
+cd / && sudo -u gogalaxy gogalaxy setup   # first administrator
+sudo systemctl enable --now gogalaxy      # start now and at every boot
+```
+
+Install a newer version in the same way; a running service is restarted and
+your changes to the configuration are kept. Removing the package leaves the data.
+The packages are not signed; `checksums.txt` in the release has their checksums.
+
+### Installation script
+
+For other systemd distributions. From a source checkout:
 
 ```sh
 make build
 sudo make install-service
 cd / && sudo -u gogalaxy /usr/local/bin/gogalaxy setup   # first administrator
-sudo systemctl enable --now gogalaxy      # start now and at every boot
+sudo systemctl enable --now gogalaxy
 ```
 
 From an unpacked Linux release archive, run `sudo ./packaging/systemd/install.sh`
 instead of the two `make` commands. Repeat the installation to upgrade; a
 running service is restarted and the configuration is left alone.
 
-This creates a `gogalaxy` system user and installs:
+To change to the RPM, install it and then remove the files of the script, which
+would otherwise be used instead of the package. Configuration and data stay in
+place:
+
+```sh
+sudo rm /etc/systemd/system/gogalaxy.service /usr/local/bin/gogalaxy /etc/sysusers.d/gogalaxy.conf
+sudo systemctl daemon-reload && sudo systemctl restart gogalaxy
+```
+
+### Files and management
+
+Both create a `gogalaxy` system user and install:
 
 | Path | Purpose |
 |---|---|
-| `/usr/local/bin/gogalaxy` | binary |
+| `/usr/bin/gogalaxy` (RPM), `/usr/local/bin/gogalaxy` (script) | binary |
 | `/etc/gogalaxy/gogalaxy.yaml` | configuration; restart the service after changes |
 | `/var/lib/gogalaxy` | data |
-| `/etc/systemd/system/gogalaxy.service` | unit |
+| `/usr/lib/systemd/system/gogalaxy.service` (RPM), `/etc/systemd/system/gogalaxy.service` (script) | unit |
 
 Run management commands as the `gogalaxy` user. Files created by root would
 not be readable by the service:
 
 ```sh
 cd /
-sudo -u gogalaxy /usr/local/bin/gogalaxy user add alice --token
+sudo -u gogalaxy gogalaxy user add alice --token   # script: /usr/local/bin/gogalaxy
 ```
 
 Open the firewall and follow the log:

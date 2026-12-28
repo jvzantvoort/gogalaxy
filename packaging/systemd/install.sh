@@ -12,6 +12,10 @@ if [ "$(id -u)" -ne 0 ]; then
 	echo "install.sh: must be run as root" >&2
 	exit 1
 fi
+if [ -e /usr/lib/systemd/system/gogalaxy.service ]; then
+	echo "install.sh: gogalaxy is installed as a package; upgrade that instead" >&2
+	exit 1
+fi
 if [ ! -x "$top/gogalaxy" ]; then
 	echo "install.sh: $top/gogalaxy not found; run 'make build' first" >&2
 	exit 1
@@ -27,8 +31,7 @@ install -d -m 0750 -o gogalaxy -g gogalaxy /var/lib/gogalaxy
 # The configuration may hold server.secret_key, so it is not world readable.
 install -d -m 0755 /etc/gogalaxy
 if [ ! -e "$config" ]; then
-	install -m 0640 -g gogalaxy /dev/null "$config"
-	sed 's|^  path: \./data$|  path: /var/lib/gogalaxy|' "$top/gogalaxy.example.yaml" >"$config"
+	install -m 0640 -g gogalaxy "$top/gogalaxy.example.yaml" "$config"
 fi
 
 # Correct SELinux labels regardless of where the files came from.

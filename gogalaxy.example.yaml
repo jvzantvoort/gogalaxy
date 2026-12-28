@@ -29,7 +29,8 @@ api:
 
 storage:
   driver: file
-  path: ./data
+  # "gogalaxy setup" chooses ~/.local/share/gogalaxy when run by a user.
+  path: /var/lib/gogalaxy
   # Keep an in-memory collection index in the server for fast browsing and
   # search. It notices changes made by CLI commands automatically.
   index: true
