@@ -1,0 +1,22 @@
+{{define "content"}}{{$base := .Base}}{{with .Data}}{{$many := .ManyRepos}}<p><a href="{{$base}}/">How to use this server</a></p>
+<h1>Collections and roles</h1>
+<form action="{{$base}}/browse/">
+<input type="search" name="q" value="{{.Query}}" aria-label="Search"> <button>Search</button>
+</form>
+{{if .Items}}<p>Found: {{.Total}}</p>
+<table>
+<thead><tr><th>Name</th><th>Type</th><th>Latest</th><th>Downloads</th><th>Description</th></tr></thead>
+<tbody>
+{{range .Items}}<tr>
+<td>{{if .Role}}<a href="{{$base}}/browse/roles/{{.Namespace}}/{{.Name}}/">{{else}}<a href="{{$base}}/browse/collections/{{.Repo}}/{{.Namespace}}/{{.Name}}/">{{end}}{{.Namespace}}.{{.Name}}</a>{{if .Deprecated}} (deprecated){{end}}</td>
+<td>{{if .Role}}role{{else}}collection{{if $many}} ({{.Repo}}){{end}}{{end}}</td>
+<td>{{.Version}}</td>
+<td>{{.Downloads}}</td>
+<td>{{.Description}}</td>
+</tr>
+{{end}}</tbody>
+</table>
+{{if gt .Last 1}}<p>{{if gt .Page 1}}<a href="{{$base}}/browse/?q={{.Query}}&amp;page={{.Previous}}">Previous</a> {{end}}Page {{.Page}} of {{.Last}}{{if lt .Page .Last}} <a href="{{$base}}/browse/?q={{.Query}}&amp;page={{.Next}}">Next</a>{{end}}</p>
+{{end}}{{else if .Query}}<p>Nothing found for “{{.Query}}”. <a href="{{$base}}/browse/">Show everything</a></p>
+{{else}}<p>There are no collections or roles yet.</p>
+{{end}}{{end}}{{end}}
