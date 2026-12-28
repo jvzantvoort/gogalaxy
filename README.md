@@ -13,10 +13,20 @@ no execution environments are available.
 
 ```sh
 make build
-./gogalaxy user add admin --superuser            # prompts for a password
+./gogalaxy setup                                 # asks for an admin password
+./gogalaxy serve                                 # listens on :8000
+```
+
+`setup` creates `~/.config/gogalaxy/gogalaxy.yaml` and an administrator, and
+prints the `ansible.cfg` for clients, with a token. The data goes to
+`~/.local/share/gogalaxy`; see `gogalaxy setup --help` to change that. It never
+changes an existing configuration or administrator.
+
+Add other users and their namespaces:
+
+```sh
 ./gogalaxy user add alice --token                # prints an API token
 ./gogalaxy namespace create my_ns --owner alice
-./gogalaxy serve                                 # listens on :8000
 ```
 
 Client configuration (`ansible.cfg`):
@@ -58,6 +68,7 @@ curl -X POST -u alice:pw 'http://localhost:8000/api/galaxy/v3/auth/token/?name=l
 
 | Command | Purpose |
 |---|---|
+| `setup` | create the configuration file and the first administrator |
 | `serve` | run the API server |
 | `user add/list/set/passwd/token/delete` | manage accounts and API tokens |
 | `namespace create/list/add-owner/remove-owner/delete` | manage namespaces and their owners |
@@ -76,6 +87,10 @@ the server is up.
 See [`gogalaxy.example.yaml`](gogalaxy.example.yaml). Values come from flags,
 then `GOGALAXY_*` environment variables (`storage.path` →
 `GOGALAXY_STORAGE_PATH`), then the configuration file, then defaults.
+
+`storage.path` has no default, so that a command started in the wrong place
+does not begin with empty data. Without it, `./data` is still used if it holds
+data of version 0.4 or older.
 
 ## Mirroring
 
@@ -163,6 +178,7 @@ checkout:
 ```sh
 make build
 sudo make install-service
+cd / && sudo -u gogalaxy /usr/local/bin/gogalaxy setup   # first administrator
 sudo systemctl enable --now gogalaxy      # start now and at every boot
 ```
 
@@ -184,7 +200,7 @@ not be readable by the service:
 
 ```sh
 cd /
-sudo -u gogalaxy /usr/local/bin/gogalaxy user add admin --superuser
+sudo -u gogalaxy /usr/local/bin/gogalaxy user add alice --token
 ```
 
 Open the firewall and follow the log:
@@ -305,8 +321,8 @@ vulnerabilities, update it: `go get toolchain@go1.x.y`.
 Container usage:
 
 ```sh
-docker run -d -p 8000:8000 -v gogalaxy-data:/data ghcr.io/jvzantvoort/gogalaxy
-docker exec -it <container> gogalaxy user add admin --superuser
+docker run -d --name gogalaxy -p 8000:8000 -v gogalaxy-data:/data ghcr.io/jvzantvoort/gogalaxy
+docker exec -it gogalaxy gogalaxy setup
 ```
 
 ## Storage layout

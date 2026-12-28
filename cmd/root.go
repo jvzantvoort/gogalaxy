@@ -31,7 +31,8 @@ var rootCmd = &cobra.Command{
 	Long: `gogalaxy serves Ansible collections and roles through an API compatible
 with galaxy_ng, using plain files for storage.
 
-Start the server with "gogalaxy serve"; the other sub commands manage users,
+Prepare a new server with "gogalaxy setup" and start it with "gogalaxy serve".
+The other sub commands manage users,
 namespaces and content directly in the storage directory.`,
 	SilenceUsage:  true,
 	SilenceErrors: true,
@@ -76,7 +77,7 @@ type app struct {
 
 // openApp loads the configuration and opens the storage.
 func openApp() (*app, error) {
-	cfg, err := config.Load(v)
+	cfg, err := loadConfig()
 	if err != nil {
 		return nil, err
 	}

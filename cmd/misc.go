@@ -49,6 +49,7 @@ func toYAML(c *config.Config) map[string]any {
 			"tls_cert": c.Server.TLSCert, "tls_key": c.Server.TLSKey,
 			"read_timeout": c.Server.ReadTimeout.String(), "write_timeout": c.Server.WriteTimeout.String(),
 			"shutdown_timeout": c.Server.ShutdownTimeout.String(), "secret_key": c.Server.SecretKey,
+			"trusted_proxies": c.Server.TrustedProxies,
 		},
 		"api":     map[string]any{"prefix": c.API.Prefix, "reported_version": c.ReportedVersion(version.GalaxyNGCompat)},
 		"storage": map[string]any{"driver": c.Storage.Driver, "path": c.Storage.Path, "index": c.Storage.Index, "options": c.Storage.Options},
