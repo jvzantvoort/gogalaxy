@@ -213,8 +213,21 @@ by the `gogalaxy` group (for example in `/etc/gogalaxy`).
 * Reading is anonymous unless `auth.anonymous_read` is `false`. ansible-galaxy
   downloads roles without credentials, so role `download_url`s are then signed
   and expire after 10 minutes (set `server.secret_key` so they survive restarts).
+* Usernames, including namespace owners, are only shown to users who are logged in.
 * With `content.auto_create_namespaces` any authenticated user may create a
   namespace by uploading to it.
+
+### Failed logins
+
+After 5 wrong passwords for a user, or 20 for different users, from one
+address, the server refuses further passwords from there with status 429. The
+wait starts at one second and doubles up to 5 minutes. API tokens keep working,
+and so do logins from other addresses. The log shows `too many failed logins`
+with the address. The counters are reset by a restart.
+
+Behind a reverse proxy all clients seem to have the address of the proxy. List
+it in `server.trusted_proxies`, so that one client cannot block the others,
+and let the proxy set `X-Forwarded-For`.
 
 ## Roles
 

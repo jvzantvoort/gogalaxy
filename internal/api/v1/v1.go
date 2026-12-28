@@ -399,9 +399,10 @@ func (a *API) importRole(w http.ResponseWriter, r *http.Request) {
 
 // --- namespaces & users -----------------------------------------------------
 
-func (a *API) namespaceJSON(ns *model.Namespace) map[string]any {
-	owners := make([]map[string]string, 0, len(ns.Owners))
-	for _, o := range ns.Owners {
+func (a *API) namespaceJSON(r *http.Request, ns *model.Namespace) map[string]any {
+	visible := a.svc.VisibleOwners(auth.UserFrom(r.Context()), ns)
+	owners := make([]map[string]string, 0, len(visible))
+	for _, o := range visible {
 		owners = append(owners, map[string]string{"username": o})
 	}
 	return map[string]any{
@@ -433,13 +434,15 @@ func (a *API) listNamespaces(w http.ResponseWriter, r *http.Request) {
 		all = slices.DeleteFunc(all, func(n *model.Namespace) bool { return n.Name != name })
 	}
 	if owner := q.Get("owner"); owner != "" {
-		all = slices.DeleteFunc(all, func(n *model.Namespace) bool { return !n.HasOwner(owner) })
+		all = slices.DeleteFunc(all, func(n *model.Namespace) bool {
+			return !slices.Contains(a.svc.VisibleOwners(auth.UserFrom(r.Context()), n), owner)
+		})
 	}
 	p, page := httpx.PageNumber(r, len(all), 10)
 	lo, hi := p.Slice()
 	out := make([]map[string]any, 0, hi-lo)
 	for _, ns := range all[lo:hi] {
-		out = append(out, a.namespaceJSON(ns))
+		out = append(out, a.namespaceJSON(r, ns))
 	}
 	httpx.V1List(w, r, a.svc.Cfg, p, page, out)
 }
@@ -457,7 +460,7 @@ func (a *API) getNamespace(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, ns := range all {
 		if ns.ID == id {
-			httpx.JSON(w, http.StatusOK, a.namespaceJSON(ns))
+			httpx.JSON(w, http.StatusOK, a.namespaceJSON(r, ns))
 			return
 		}
 	}
@@ -480,7 +483,7 @@ func userJSON(u *model.User) map[string]any {
 }
 
 func (a *API) listUsers(w http.ResponseWriter, r *http.Request) {
-	if err := a.svc.CanRead(r.Context(), auth.UserFrom(r.Context())); err != nil {
+	if err := a.svc.CanListUsers(auth.UserFrom(r.Context())); err != nil {
 		httpx.V1Fail(w, r, err)
 		return
 	}
@@ -502,7 +505,7 @@ func (a *API) listUsers(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) getUser(w http.ResponseWriter, r *http.Request) {
-	if err := a.svc.CanRead(r.Context(), auth.UserFrom(r.Context())); err != nil {
+	if err := a.svc.CanListUsers(auth.UserFrom(r.Context())); err != nil {
 		httpx.V1Fail(w, r, err)
 		return
 	}
