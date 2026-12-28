@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.6.0](https://github.com/jvzantvoort/gogalaxy/compare/v0.5.0...v0.6.0) (2026-12-28)
+
+
+### Features
+
+* add a status command ([38c939e](https://github.com/jvzantvoort/gogalaxy/commit/38c939e1522644d4aaba729a0fee840d12e5083d))
+* add web pages to browse collections and roles ([d72f402](https://github.com/jvzantvoort/gogalaxy/commit/d72f402a3418e239d77e540f64fcb2efb46aede1))
+* count the downloads of collections ([f1ae635](https://github.com/jvzantvoort/gogalaxy/commit/f1ae6353f2bfbe1e4d990dc9af18c87acb6c42d6))
+* mirror the collections and roles in a requirements.yml ([b564e6b](https://github.com/jvzantvoort/gogalaxy/commit/b564e6b6b973b51e3aa5f871a05ffb7c3e3eab86))
+* mirror the collections and roles in a requirements.yml ([4f053c0](https://github.com/jvzantvoort/gogalaxy/commit/4f053c0e44b0ea7428a6a97ab08546120806ef5a))
+* mirror the dependencies of collections and roles ([cecb649](https://github.com/jvzantvoort/gogalaxy/commit/cecb649f656e1d15f484eeb005be61ee3705844d))
+
+
+### Bug Fixes
+
+* remove import records after 30 days ([44d4cbb](https://github.com/jvzantvoort/gogalaxy/commit/44d4cbb73b3b520b9a77a0944fcbc0041ee549d9))
+
 ## [0.5.0](https://github.com/jvzantvoort/gogalaxy/compare/v0.4.1...v0.5.0) (2026-12-28)
 
 
