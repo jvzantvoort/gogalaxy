@@ -2,14 +2,34 @@
 
 # gogalaxy
 
-A single binary Ansible Galaxy server. It speaks the galaxy_ng API, so
-`ansible-galaxy collection publish/install/download` and
-`ansible-galaxy role install/info/search/delete` work against it unchanged.
-Everything is stored as plain files; there is no database and no Pulp.
+Your own Ansible Galaxy server, in a single binary. Host private collections
+and roles at home or in the office, keep a local copy of public ones, and look
+up their documentation in the browser.
 
-Execution environments are not hosted: their API listings are empty and every
-other EE request (including the `/v2/` container registry API) answers that
-no execution environments are available.
+`ansible-galaxy` works with it unchanged. It speaks the API of
+[galaxy_ng](https://github.com/ansible/galaxy_ng), but stores everything as plain
+files: there is no database, no Pulp and nothing else to run.
+
+![The start page explains how to use the server](docs/images/start-page.jpg)
+
+## Features
+
+* **Host your own** collections and [roles](#roles), and install them with
+  `ansible-galaxy`. [Users, API tokens and namespaces](#permissions) control who
+  can publish.
+* **[Mirror](#mirroring)** collections and roles from other Galaxy servers, with
+  their dependencies or from a `requirements.yml`, and keep them up to date.
+* **[Browse and search](#web-pages)** what is on the server, with the
+  documentation of its modules, plugins and roles.
+* **[Back up](#backups)** by hand or on a schedule, and restore with one command.
+* **Easy to run**: an [RPM](#rpm) for RHEL 10 and Rocky Linux 10, a
+  [container](#running-in-a-container) for Podman, and binaries for Linux, macOS,
+  Windows and FreeBSD. `gogalaxy status` shows whether everything works.
+
+![The documentation of a module](docs/images/module-page.jpg)
+
+It does not host execution environments, does not sign collections and has no
+single sign-on. If you need those, use galaxy_ng.
 
 ## Quick start
 
@@ -33,7 +53,8 @@ configuration or administrator. Run by a normal user it creates
 `~/.config/gogalaxy/gogalaxy.yaml` (elsewhere on macOS and Windows) and keeps the
 data in `~/.local/share/gogalaxy`; see `gogalaxy setup --help` to change that.
 
-To build from source, run `make build` (needs Go 1.26).
+To build from source, run `make build` (needs Go 1.26); see
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 Add other users and their namespaces:
 
@@ -118,6 +139,9 @@ then `GOGALAXY_*` environment variables (`storage.path` →
 does not begin with empty data. Without it, `./data` is still used if it holds
 data of version 0.4 or older.
 
+Change the data only with `gogalaxy`. If you change the files by other means, such
+as rsync, restart the server. Do not run two servers on the same directory.
+
 ## Mirroring
 
 Keep selected collections and roles up to date with galaxy.ansible.com, or
@@ -157,6 +181,8 @@ the configuration.
   (`HTTPS_PROXY`, `NO_PROXY`) are honoured. Roles on galaxy.ansible.com are
   downloaded from github.com.
 * Checksums of collections are verified. The roles API does not provide any.
+* Mirroring has been tested between gogalaxy servers. It has not been tested with
+  galaxy.ansible.com yet, which was unavailable during development.
 
 ## Backups
 
@@ -244,16 +270,18 @@ podman-compose start
 
 ### RPM
 
-For RHEL 10 / Rocky Linux 10. Take the version from the
-[latest release](https://github.com/jvzantvoort/gogalaxy/releases/latest); on
-ARM, replace `x86_64` by `aarch64`:
+For RHEL 10 / Rocky Linux 10. On ARM, replace `x86_64` by `aarch64`:
+
+<!-- x-release-please-start-version -->
 
 ```sh
-VERSION=0.5.0
+VERSION=0.8.0
 sudo dnf install https://github.com/jvzantvoort/gogalaxy/releases/download/v$VERSION/gogalaxy-$VERSION-1.x86_64.rpm
 cd / && sudo -u gogalaxy gogalaxy setup   # first administrator
 sudo systemctl enable --now gogalaxy      # start now and at every boot
 ```
+
+<!-- x-release-please-end -->
 
 Install a newer version in the same way; a running service is restarted and
 your changes to the configuration are kept. Removing the package leaves the data.
@@ -363,103 +391,12 @@ curl -H "Authorization: Token $TOKEN" -F file=@my_role-1.0.0.tar.gz \
      http://localhost:8000/api/galaxy/v1/imports/
 ```
 
-## Layout
+## Help and contributing
 
-```
-cmd/                    cobra commands (serve, user, namespace, collection, role, config)
-internal/config         configuration struct, defaults and viper loading
-internal/model          domain types
-internal/storage        storage interfaces and driver registry
-internal/storage/file   file based driver
-internal/auth           authenticator interface/registry (token, basic), policy, URL signer
-internal/galaxy         client for the Galaxy servers that are mirrored
-internal/service        business logic shared by API and CLI
-internal/importer       collection and role archive inspection
-internal/docs           documentation of modules, plugins and roles in a collection
-internal/api            router and web pages; v3 (collections), v1 (roles), ee (execution environment stubs), httpx helpers
-```
-
-### Extending
-
-* **Storage**: implement `storage.Store` and call `storage.Register("name", factory)`
-  from an `init` function; select it with `storage.driver`. Driver specific
-  settings go under `storage.options`.
-* **Authentication**: implement `auth.Authenticator` and call
-  `auth.Register("name", factory)`; add the name to `auth.backends`. Backend
-  settings go under `auth.options.<name>`.
-* **Authorization**: implement `auth.Authorizer` and pass it to `service.New`
-  instead of the default owner based policy.
-* **API**: add a package under `internal/api` and mount it in `api.NewHandler`.
-
-## Development and releases
-
-```sh
-make build lint test     # what CI runs, roughly
-make snapshot            # local dry run of a release (all platforms, nothing published)
-make docker              # local container image, with podman or docker
-```
-
-GitHub Actions:
-
-* **CI** (`.github/workflows/ci.yml`, every push and PR): `go mod tidy` check,
-  golangci-lint, race tests with coverage on the go.mod and stable Go
-  versions, and a GoReleaser snapshot build of all binaries and the container
-  image. The RPMs are installed on Rocky Linux 10, on x86_64 and ARM. PR
-  titles must follow [Conventional Commits](https://www.conventionalcommits.org/).
-* **Security** (`.github/workflows/security.yml`, every push to `main`, every
-  PR and weekly): govulncheck on the source and a Grype scan of the container
-  image, which fails on high or critical vulnerabilities that have a fix. The
-  weekly run also scans the published `latest` image; if only that scan fails,
-  a new release is needed.
-* **Release** (`.github/workflows/release.yml`): versions come from the
-  commit messages on `main`. release-please keeps a release PR open with the
-  next version and `CHANGELOG.md` (`fix:` → patch, `feat:` → minor while
-  below 1.0, `feat!:` / `BREAKING CHANGE:` → major). Merging it tags
-  `vX.Y.Z` and creates the GitHub release; GoReleaser then attaches archives
-  for Linux, macOS, Windows and FreeBSD (amd64/arm64), checksums and SBOMs,
-  and pushes `ghcr.io/jvzantvoort/gogalaxy:{X.Y.Z,X.Y,latest}`.
-  Pushing a `v*` tag by hand also produces a release.
-* **Merging**: squash a PR with one change. Merge a PR with several `feat:` or
-  `fix:` commits with a merge commit, and give it a `chore:` title: release-please
-  reads both the commits and the title, and would list the change twice.
-* **Signed RPMs**: packages are signed when the repository has the secret
-  `RPM_SIGNING_KEY`, an armored GPG private key, and `RPM_SIGNING_PASSPHRASE` if
-  the key has one. Without them the packages are not signed.
-* **Dependabot** keeps Go modules, actions and the base image current.
-
-Releases are built, and scanned by govulncheck, with the Go version of the
-`toolchain` line in `go.mod`. When the scan reports standard library
-vulnerabilities, update it: `go get toolchain@go1.x.y`.
-
-## Storage layout
-
-```
-data/users/<username>.json
-data/tokens/<sha256 of token>.json
-data/namespaces/<name>.json
-data/repositories/<repo>/<namespace>/<name>/collection.json
-data/repositories/<repo>/<namespace>/<name>/versions/<version>.json
-data/repositories/.generation          (token that changes on every collection write)
-data/roles/<namespace>/<name>.json
-data/roles/.index/<id>                 (role ID -> namespace/name, rebuilt on demand)
-data/tasks/<id>.json                   (import records, removed after 30 days)
-data/mirrors/{collection,role}/<namespace>.<name>.json
-data/artifacts/{collections,roles}/<file>.tar.gz
-data/backups/                          (backups and their schedule, unless backup.path is set)
-```
-
-Writes are atomic (temporary file + rename), so reads take no lock; writes
-are serialised, also between the server and commands that run at the same time.
-Download counts are buffered in memory and written every 10 seconds and on
-shutdown.
-
-`serve` keeps an in-memory index of collections (`storage.index`, on by
-default) for browsing, search and version lookups. Every collection write,
-from the server or a CLI command, changes `repositories/.generation`, and the
-index rebuilds the affected repository on the next request, so changes are
-visible immediately. If you modify the data directory by other means (such as
-rsync), restart the server. Running two servers on
-the same directory at once is not supported.
+Questions, problems and ideas are welcome as an
+[issue](https://github.com/jvzantvoort/gogalaxy/issues). To change something
+yourself, read [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities in
+private, see [SECURITY.md](SECURITY.md).
 
 ## License
 
@@ -468,3 +405,6 @@ the same directory at once is not supported.
 The images in `internal/api/assets` show a character based on the
 [Go gopher](https://go.dev/blog/gopher), designed by Renee French and licensed
 under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+gogalaxy is an independent project. It is not affiliated with or endorsed by
+Red Hat or the Ansible project. Ansible is a trademark of Red Hat, Inc.
