@@ -402,8 +402,8 @@ private, see [SECURITY.md](SECURITY.md).
 
 [MIT](LICENSE)
 
-The images in `internal/api/assets` show a character based on the
-[Go gopher](https://go.dev/blog/gopher), designed by Renee French and licensed
+The images in `internal/api/assets` and `docs/images` show a character based on
+the [Go gopher](https://go.dev/blog/gopher), designed by Renee French and licensed
 under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 gogalaxy is an independent project. It is not affiliated with or endorsed by
