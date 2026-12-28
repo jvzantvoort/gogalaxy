@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.2.0](https://github.com/jvzantvoort/gogalaxy/compare/v0.1.2...v0.2.0) (2026-12-28)
+
+
+### Features
+
+* run as a systemd service ([3e622d0](https://github.com/jvzantvoort/gogalaxy/commit/3e622d0ccb557fdf2c4672e14cc5652bb8ef700a))
+* systemd service, patched builds and wider vulnerability scans ([028f285](https://github.com/jvzantvoort/gogalaxy/commit/028f285bd09227abdbcab2d86ea0c7a889577f21))
+
+
+### Bug Fixes
+
+* build with patched Go toolchain and Alpine packages ([54f9f1a](https://github.com/jvzantvoort/gogalaxy/commit/54f9f1a5b89f0045ed6a6330972b10e35699dc1f))
+
+
+### Dependencies
+
+* Bump alpine from 3.24 to 3.25 ([786b55d](https://github.com/jvzantvoort/gogalaxy/commit/786b55d5b6c176f2c153ceb30b918849d8b91533))
+* Bump the go-modules group across 1 directory with 3 updates ([72a6698](https://github.com/jvzantvoort/gogalaxy/commit/72a66986382c64fe7876f2e3ea4f4c0cac2fbe25))
+
 ## [0.1.2](https://github.com/jvzantvoort/gogalaxy/compare/v0.1.1...v0.1.2) (2026-10-18)
 
 
