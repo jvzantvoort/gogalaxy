@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.0](https://github.com/jvzantvoort/gogalaxy/compare/v0.2.0...v0.3.0) (2026-12-28)
+
+
+### Features
+
+* mirror collections and roles from other Galaxy servers ([04bffed](https://github.com/jvzantvoort/gogalaxy/commit/04bffed11a1f99ca0ae7615c3dd224a87c5641cc))
+* mirror collections and roles from other Galaxy servers ([1cec241](https://github.com/jvzantvoort/gogalaxy/commit/1cec241d522381d134da3f1b9fc622f2fd227958))
+
 ## [0.2.0](https://github.com/jvzantvoort/gogalaxy/compare/v0.1.2...v0.2.0) (2026-12-28)
 
 
