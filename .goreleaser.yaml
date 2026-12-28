@@ -49,9 +49,9 @@ nfpms:
     homepage: https://github.com/jvzantvoort/gogalaxy
     maintainer: gogalaxy maintainers <https://github.com/jvzantvoort/gogalaxy>
     description: |-
-      Single binary Ansible Galaxy server
-      Serves Ansible collections and roles to ansible-galaxy, using plain
-      files for storage.
+      Self-hosted Ansible Galaxy server
+      Hosts, mirrors and shows Ansible collections and roles, for use with
+      ansible-galaxy. Data is stored as plain files, without a database.
     license: MIT
     dependencies:
       - systemd
@@ -117,7 +117,7 @@ dockers_v2:
       - linux/arm64
     labels:
       org.opencontainers.image.title: "{{ .ProjectName }}"
-      org.opencontainers.image.description: Single binary Ansible Galaxy server
+      org.opencontainers.image.description: "Self-hosted Ansible Galaxy server: host, mirror and browse collections and roles"
       org.opencontainers.image.licenses: MIT
       org.opencontainers.image.source: "{{ .GitURL }}"
       org.opencontainers.image.version: "{{ .Version }}"

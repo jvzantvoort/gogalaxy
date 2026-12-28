@@ -1,0 +1,15 @@
+name: Idea or request
+description: Suggest an improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What do you want to do?
+      description: Describe the goal, and what you do now.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could gogalaxy help?

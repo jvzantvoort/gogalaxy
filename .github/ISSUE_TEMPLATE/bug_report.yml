@@ -1,0 +1,36 @@
+name: Something does not work
+description: Report a problem
+labels: [bug]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happens, and what did you expect?
+      description: Include the command you ran and its complete output. Remove tokens and passwords.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+  - type: textarea
+    id: version
+    attributes:
+      label: Version
+      description: The output of `gogalaxy version`. For problems with a client also `ansible-galaxy --version`.
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: installation
+    attributes:
+      label: How do you run gogalaxy?
+      options: [RPM, Container, Release archive, Built from source]
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log of the server
+      description: For example from `journalctl -u gogalaxy` or `podman logs gogalaxy`. Remove tokens and passwords.
+      render: text
